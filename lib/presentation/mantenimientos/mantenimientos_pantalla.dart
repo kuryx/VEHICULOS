@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../modelos/vehiculo.dart';
+import 'package:vehiculos/domain/entities/item_mantenimiento.dart';
+import 'package:vehiculos/domain/entities/vehiculo.dart';
  
 /// Pantalla P-05 — Mantenimientos.
 ///
-/// Recibe un [Vehiculo] del modelo de datos (lib/modelos/vehiculo.dart).
+/// Recibe un [Vehiculo] del modelo de datos (lib/domain/entities/vehiculo.dart).
 /// Para cada [ItemMantenimiento] del vehículo, esta pantalla calcula:
 ///  - cuántos km faltan y qué porcentaje de vida útil queda,
 ///  - si el ítem ya venció por km o por fecha (RN-01: vence lo que se

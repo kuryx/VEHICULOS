@@ -41,6 +41,9 @@ class VehiculosEnMemoria implements VehiculosRepository {
   }
 
   List<Vehiculo> _filtrar(bool Function(Vehiculo) incluye) {
-    return [for (final v in _vehiculos) if (incluye(v)) v];
+    return [
+      for (final v in _vehiculos)
+        if (incluye(v)) v,
+    ];
   }
 }

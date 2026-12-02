@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
-import 'mis_vehiculos.dart';
-import 'taller.dart';
-import '../modelos/vehiculo.dart';
+import 'package:vehiculos/domain/entities/usuario.dart';
+import 'package:vehiculos/domain/failures/falla.dart';
+import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
+import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/presentation/taller/taller_pantalla.dart';
+import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_pantalla.dart';
 
 class PantallaLogin extends StatefulWidget {
-  const PantallaLogin({super.key});
+  const PantallaLogin({
+    super.key,
+    required this.cuenta,
+    required this.vehiculos,
+  });
+
+  final CuentaRepository cuenta;
+  final VehiculosRepository vehiculos;
 
   @override
   State<PantallaLogin> createState() => _PantallaLoginState();
@@ -15,7 +25,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
   final _clave = TextEditingController();
   bool _ocultar = true;
 
-  void _iniciarSesion() {
+  Future<void> _iniciarSesion() async {
     if (_correo.text.trim().isEmpty || _clave.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Ingrese su correo y contraseña')),
@@ -23,34 +33,34 @@ class _PantallaLoginState extends State<PantallaLogin> {
       return;
     }
 
-    Usuario? encontrado;
-    for (final Usuario usuario in usuarios) {
-      if (usuario.correo == _correo.text.trim() &&
-          usuario.clave == _clave.text) {
-        encontrado = usuario;
-        break;
-      }
-    }
-
-    if (encontrado == null) {
+    try {
+      await widget.cuenta.iniciar(_correo.text.trim(), _clave.text);
+    } on Falla {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Correo o contraseña incorrectos')),
       );
       return;
     }
 
-    final Usuario usuario = encontrado;
+    final Usuario? usuario = await widget.cuenta.sesion().first;
+    if (usuario == null || !mounted) return;
+
     if (usuario.rol == 'conductor') {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => MisVehiculos(correo: usuario.correo),
+          builder: (context) =>
+              MisVehiculos(usuario: usuario, vehiculos: widget.vehiculos),
         ),
       );
     } else {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => Taller(mecanico: usuario)),
+        MaterialPageRoute(
+          builder: (context) =>
+              Taller(mecanico: usuario, vehiculos: widget.vehiculos),
+        ),
       );
     }
   }

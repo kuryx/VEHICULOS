@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:vehiculos/modelos/vehiculo.dart';
-import 'package:vehiculos/pantallas/mantenimientos.dart';
+import 'package:vehiculos/domain/entities/vehiculo.dart';
+import 'package:vehiculos/presentation/mantenimientos/mantenimientos_pantalla.dart';
 
 String formatearFecha(DateTime fecha) {
   final dia = fecha.day.toString().padLeft(2, '0');

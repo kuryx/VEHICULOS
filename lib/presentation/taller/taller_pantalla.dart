@@ -1,24 +1,25 @@
 import 'package:flutter/material.dart';
-import '../modelos/vehiculo.dart';
+import 'package:vehiculos/domain/entities/item_mantenimiento.dart';
+import 'package:vehiculos/domain/entities/usuario.dart';
+import 'package:vehiculos/domain/entities/vehiculo.dart';
+import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/presentation/comun/vista_cargando.dart';
+import 'package:vehiculos/presentation/comun/vista_vacia.dart';
  
 /// Pantalla P-06 — Taller.
 ///
-/// Usa las listas fijas `usuarios` y `vehiculos` de lib/modelos/vehiculo.dart.
-/// Por defecto toma el primer Usuario con rol 'mecanico' y todos los
-/// vehículos registrados (el modelo aún no vincula un vehículo a un taller
-/// específico, así que por ahora se muestran todos).
+/// Recibe por constructor el mecánico que inició sesión y el
+/// VehiculosRepository, y muestra los vehículos cuyo tallerUid es el id del
+/// mecánico (observarDelTaller).
 ///
 /// Para cada vehículo calcula, con la misma lógica de RN-01/RN-06 que la
 /// pantalla de Mantenimientos, cuál es su ítem más urgente, y permite
 /// registrar un mantenimiento hecho (RN-05), que reinicia ese ítem.
 class Taller extends StatefulWidget {
   final Usuario mecanico;
-  final List<Vehiculo> vehiculosAtendidos;
+  final VehiculosRepository vehiculos;
  
-  Taller({super.key, Usuario? mecanico, List<Vehiculo>? vehiculosAtendidos})
-      : mecanico =
-            mecanico ?? usuarios.firstWhere((u) => u.rol == 'mecanico'),
-        vehiculosAtendidos = vehiculosAtendidos ?? vehiculos;
+  const Taller({super.key, required this.mecanico, required this.vehiculos});
  
   @override
   State<Taller> createState() => _TallerState();
@@ -45,6 +46,8 @@ class _TallerState extends State<Taller> {
   String filtro = '';
   String? itemSeleccionado;
   final TextEditingController kmController = TextEditingController();
+  late final Stream<List<Vehiculo>> _atendidos =
+      widget.vehiculos.observarDelTaller(widget.mecanico.id);
  
   /// Misma fórmula de RN-01/RN-06 usada en la pantalla de Mantenimientos.
   _EstadoItem _calcularEstado(Vehiculo v, ItemMantenimiento item) {
@@ -242,10 +245,6 @@ class _TallerState extends State<Taller> {
  
   @override
   Widget build(BuildContext context) {
-    final List<Vehiculo> filtrados = widget.vehiculosAtendidos
-        .where((v) => v.placa.toLowerCase().contains(filtro.toLowerCase()))
-        .toList();
- 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
@@ -258,28 +257,42 @@ class _TallerState extends State<Taller> {
         title: Text(widget.mecanico.nombre,
             style: const TextStyle(color: Colors.black87)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Buscar por placa',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey[300]!),
+      body: StreamBuilder<List<Vehiculo>>(
+        stream: _atendidos,
+        builder: (context, snapshot) {
+          final vehiculosAtendidos = snapshot.data;
+          if (vehiculosAtendidos == null) return const VistaCargando();
+          if (vehiculosAtendidos.isEmpty) {
+            return const VistaVacia('Todavía no tienes vehículos asignados.');
+          }
+          final List<Vehiculo> filtrados = vehiculosAtendidos
+              .where((v) => v.placa.toLowerCase().contains(filtro.toLowerCase()))
+              .toList();
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              TextField(
+                decoration: InputDecoration(
+                  hintText: 'Buscar por placa',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey[300]!),
+                  ),
+                ),
+                onChanged: (valor) => setState(() => filtro = valor),
               ),
-            ),
-            onChanged: (valor) => setState(() => filtro = valor),
-          ),
-          const SizedBox(height: 16),
-          ...filtrados.map((v) => Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _tarjetaVehiculo(v),
-              )),
-        ],
+              const SizedBox(height: 16),
+              ...filtrados.map((v) => Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _tarjetaVehiculo(v),
+                  )),
+            ],
+          );
+        },
       ),
     );
   }
