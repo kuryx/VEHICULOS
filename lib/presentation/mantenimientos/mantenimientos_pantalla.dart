@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/item_mantenimiento.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
+import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
  
 /// Pantalla P-05 — Mantenimientos.
 ///
@@ -18,11 +19,13 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 
 class Mantenimientos extends StatefulWidget {
   final Vehiculo vehiculo;
+  final VehiculosRepository vehiculos;
   final List<Map<String, dynamic>> historial;
  
   const Mantenimientos({
     super.key,
     required this.vehiculo,
+    required this.vehiculos,
     this.historial = const [],
   });
  

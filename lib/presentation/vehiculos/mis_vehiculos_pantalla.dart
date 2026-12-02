@@ -74,8 +74,10 @@ class _MisVehiculosState extends State<MisVehiculos> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) =>
-                                PanelVehiculo(vehiculo: vehiculo),
+                            builder: (context) => PanelVehiculo(
+                              vehiculo: vehiculo,
+                              vehiculos: widget.vehiculos,
+                            ),
                           ),
                         );
                       },
