@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:vehiculos/modelos/vehiculo.dart';
-import 'package:vehiculos/pantallas/mantenimientos.dart';
+import 'package:vehiculos/domain/entities/vehiculo.dart';
+import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/presentation/mantenimientos/mantenimientos_pantalla.dart';
 
 String formatearFecha(DateTime fecha) {
   final dia = fecha.day.toString().padLeft(2, '0');
@@ -9,9 +10,14 @@ String formatearFecha(DateTime fecha) {
 }
 
 class PanelVehiculo extends StatelessWidget {
-  const PanelVehiculo({super.key, required this.vehiculo});
+  const PanelVehiculo({
+    super.key,
+    required this.vehiculo,
+    required this.vehiculos,
+  });
 
   final Vehiculo vehiculo;
+  final VehiculosRepository vehiculos;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +60,10 @@ class PanelVehiculo extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => Mantenimientos(vehiculo: vehiculo),
+                    builder: (context) => Mantenimientos(
+                      vehiculo: vehiculo,
+                      vehiculos: vehiculos,
+                    ),
                   ),
                 );
               },

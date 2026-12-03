@@ -1,83 +1,30 @@
-class Usuario {
-  const Usuario({
-    required this.nombre,
-    required this.correo,
-    required this.clave,
-    required this.rol,
-  });
+import 'package:vehiculos/domain/entities/documento.dart';
+import 'package:vehiculos/domain/entities/item_mantenimiento.dart';
+import 'package:vehiculos/domain/entities/usuario.dart';
+import 'package:vehiculos/domain/entities/vehiculo.dart';
 
-  final String nombre;
-  final String correo;
-  final String clave;
-  final String rol;
-}
-
-class Documento {
-  const Documento({required this.tipo, required this.fechaVencimiento});
-
-  final String tipo;
-  final DateTime fechaVencimiento;
-}
-
-class ItemMantenimiento {
-  const ItemMantenimiento({
-    required this.nombre,
-    required this.intervaloKm,
-    required this.intervaloMeses,
-    required this.ultimoKm,
-    required this.ultimaFecha,
-  });
-
-  final String nombre;
-  final int intervaloKm;
-  final int intervaloMeses;
-  final int ultimoKm;
-  final DateTime ultimaFecha;
-}
-
-class Vehiculo {
-  const Vehiculo({
-    required this.placa,
-    required this.tipo,
-    required this.marca,
-    required this.modelo,
-    required this.anio,
-    required this.ciudad,
-    required this.kmActual,
-    required this.fechaKm,
-    required this.items,
-    required this.documentos,
-  });
-
-  final String placa;
-  final String tipo;
-  final String marca;
-  final String modelo;
-  final int anio;
-  final String ciudad;
-  final int kmActual;
-  final DateTime fechaKm;
-  final List<ItemMantenimiento> items;
-  final List<Documento> documentos;
-}
-
-final List<Usuario> usuarios = [
+// Los mismos datos fijos del entregable 1. Las claves de estas cuentas viven
+// en cuenta_en_memoria.dart, no en la entidad Usuario.
+const List<Usuario> usuariosDeEjemplo = [
   Usuario(
+    id: 'conductor-demo',
     nombre: 'Anderson',
     correo: 'conductor@correo.com',
-    clave: '1234',
     rol: 'conductor',
   ),
   Usuario(
+    id: 'taller-demo',
     nombre: 'Taller Moto Center',
     correo: 'taller@correo.com',
-    clave: '1234',
     rol: 'mecanico',
   ),
 ];
 
-final List<Vehiculo> vehiculos = [
+final List<Vehiculo> vehiculosDeEjemplo = [
   Vehiculo(
+    id: 'ABC12D',
+    duenoUid: 'conductor-demo',
+    tallerUid: 'taller-demo',
     placa: 'ABC12D',
     tipo: 'moto',
     marca: 'Suzuki',
@@ -133,6 +80,9 @@ final List<Vehiculo> vehiculos = [
     ],
   ),
   Vehiculo(
+    id: 'KLM456',
+    duenoUid: 'conductor-demo',
+    tallerUid: 'taller-demo',
     placa: 'KLM456',
     tipo: 'carro',
     marca: 'Renault',

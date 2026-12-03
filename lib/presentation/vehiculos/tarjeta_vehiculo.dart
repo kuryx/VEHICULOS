@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:vehiculos/modelos/vehiculo.dart';
+import 'package:vehiculos/domain/entities/vehiculo.dart';
 
 class TarjetaVehiculo extends StatelessWidget {
   const TarjetaVehiculo({

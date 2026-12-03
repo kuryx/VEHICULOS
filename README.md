@@ -19,6 +19,18 @@ Programación Móvil (IF2004), grupo 602. Entregable 1.
 
 ## Cómo ejecutar
 
+La app corre solo en Android, en un emulador o un teléfono. Firebase está
+configurado únicamente para Android, así que en Chrome o iOS no arranca.
+
+Antes de `flutter run` hacen falta dos archivos de Firebase que no se suben a
+Git (están en `.gitignore`):
+
+- `lib/firebase_options.dart`
+- `android/app/google-services.json`
+
+Se le piden por privado a un integrante del equipo o se generan con FlutterFire
+CLI. Los pasos están en [`.env.example`](.env.example).
+
 ```
 git clone https://github.com/kuryx/VEHICULOS.git
 cd VEHICULOS
