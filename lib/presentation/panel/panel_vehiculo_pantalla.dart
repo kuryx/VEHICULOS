@@ -250,6 +250,7 @@ class _DialogoKilometrajeState extends State<_DialogoKilometraje> {
                   decoration: InputDecoration(
                     labelText: 'Kilometraje',
                     suffixText: 'km',
+                    errorMaxLines: 2,
                     helperText: 'Actual: ${widget.vm.vehiculo.kmActual} km',
                   ),
                   validator: _validar,
