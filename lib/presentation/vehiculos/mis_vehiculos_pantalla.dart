@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
-import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
+import 'package:vehiculos/presentation/comun/estado_carga.dart';
 import 'package:vehiculos/presentation/comun/vista_cargando.dart';
+import 'package:vehiculos/presentation/comun/vista_error.dart';
 import 'package:vehiculos/presentation/comun/vista_vacia.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_pantalla.dart';
 import 'package:vehiculos/presentation/registro_vehiculo/registrar_vehiculo_pantalla.dart';
+import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_view_model.dart';
 import 'package:vehiculos/presentation/vehiculos/tarjeta_vehiculo.dart';
 
 class MisVehiculos extends StatefulWidget {
@@ -23,10 +26,22 @@ class MisVehiculos extends StatefulWidget {
 }
 
 class _MisVehiculosState extends State<MisVehiculos> {
-  // Se pide una sola vez: si se pidiera en build, cada redibujo volvería a
-  // empezar en "cargando".
-  late final Stream<List<Vehiculo>> _misVehiculos = widget.vehiculos
-      .observarDelConductor(widget.usuario.id);
+  late final MisVehiculosViewModel _vm;
+
+  @override
+  void initState() {
+    super.initState();
+    _vm = MisVehiculosViewModel(
+      ObservarVehiculosDelConductor(widget.vehiculos),
+      widget.usuario.id,
+    );
+  }
+
+  @override
+  void dispose() {
+    _vm.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,16 +69,26 @@ class _MisVehiculosState extends State<MisVehiculos> {
             ),
           ),
           Expanded(
-            child: StreamBuilder<List<Vehiculo>>(
-              stream: _misVehiculos,
-              builder: (context, snapshot) {
-                final vehiculos = snapshot.data;
-                if (vehiculos == null) return const VistaCargando();
-                if (vehiculos.isEmpty) {
-                  return const VistaVacia(
-                    'Aún no tienes vehículos. Toca + para registrar el primero.',
-                  );
+            child: ListenableBuilder(
+              listenable: _vm,
+              builder: (context, _) {
+                switch (_vm.estado) {
+                  case EstadoCarga.cargando:
+                    return const VistaCargando();
+                  case EstadoCarga.vacio:
+                    return const VistaVacia(
+                      'Aún no tienes vehículos. Toca + para registrar el primero.',
+                    );
+                  case EstadoCarga.error:
+                    return VistaError(
+                      _vm.mensajeDeError ??
+                          'No se pudieron cargar tus vehículos.',
+                      _vm.reintentar,
+                    );
+                  case EstadoCarga.listo:
+                    break;
                 }
+                final vehiculos = _vm.vehiculos;
                 return ListView.builder(
                   itemCount: vehiculos.length,
                   itemBuilder: (context, index) {
