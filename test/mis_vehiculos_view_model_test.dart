@@ -1,0 +1,98 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
+import 'package:vehiculos/data/memoria/vehiculos_en_memoria.dart';
+import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
+import 'package:vehiculos/presentation/comun/estado_carga.dart';
+import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_view_model.dart';
+
+import 'fakes/vehiculos_con_falla.dart';
+
+Future<void> esperar() => Future<void>.delayed(Duration.zero);
+
+MisVehiculosViewModel crear(VehiculosRepository fuente, String uid) {
+  final vm = MisVehiculosViewModel(ObservarVehiculosDelConductor(fuente), uid);
+  addTearDown(vm.dispose);
+  return vm;
+}
+
+void main() {
+  test('pasa de cargando a listo con los vehículos del conductor', () async {
+    final vm = crear(VehiculosEnMemoria(), 'conductor-demo');
+    expect(vm.estado, EstadoCarga.cargando);
+
+    await esperar();
+
+    expect(vm.estado, EstadoCarga.listo);
+    expect(vm.vehiculos.map((v) => v.placa), ['ABC12D', 'KLM456']);
+    expect(vm.mensajeDeError, isNull);
+  });
+
+  test('queda en vacio con un uid sin vehículos', () async {
+    final vm = crear(VehiculosEnMemoria(), 'sin-vehiculos');
+
+    await esperar();
+
+    expect(vm.estado, EstadoCarga.vacio);
+    expect(vm.vehiculos, isEmpty);
+  });
+
+  test(
+    'queda en error si el stream falla y reintentar() lo recupera',
+    () async {
+      final fuente = VehiculosConFalla(vehiculosDeEjemplo);
+      final vm = crear(fuente, 'conductor-demo');
+
+      await esperar();
+      expect(vm.estado, EstadoCarga.error);
+      expect(
+        vm.mensajeDeError,
+        'No se pudieron leer los vehículos guardados en el teléfono.',
+      );
+
+      fuente.fallar = false;
+      vm.reintentar();
+      expect(vm.estado, EstadoCarga.cargando);
+
+      await esperar();
+      expect(vm.estado, EstadoCarga.listo);
+      expect(vm.vehiculos, hasLength(2));
+      expect(vm.mensajeDeError, isNull);
+    },
+  );
+
+  test('vuelve a emitir después de guardar', () async {
+    final fuente = VehiculosEnMemoria();
+    final vm = crear(fuente, 'conductor-demo');
+    await esperar();
+    expect(vm.vehiculos, hasLength(2));
+
+    await fuente.guardar(
+      vehiculosDeEjemplo.first.copiarCon(id: 'XYZ98E', placa: 'XYZ98E'),
+    );
+    await esperar();
+
+    expect(vm.estado, EstadoCarga.listo);
+    expect(vm.vehiculos, hasLength(3));
+    expect(vm.vehiculos.map((v) => v.placa), contains('XYZ98E'));
+  });
+
+  test('después de dispose ya no escucha ni avisa', () async {
+    final fuente = VehiculosEnMemoria();
+    final vm = MisVehiculosViewModel(
+      ObservarVehiculosDelConductor(fuente),
+      'conductor-demo',
+    );
+    await esperar();
+    var avisos = 0;
+    vm.addListener(() => avisos++);
+    vm.dispose();
+
+    await fuente.guardar(
+      vehiculosDeEjemplo.first.copiarCon(id: 'XYZ98E', placa: 'XYZ98E'),
+    );
+    await esperar();
+
+    expect(avisos, 0);
+  });
+}
