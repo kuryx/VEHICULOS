@@ -19,10 +19,9 @@ class PanelVehiculoViewModel extends ChangeNotifier {
     // Si otra pantalla guarda este vehículo, la lista vuelve a llegar y el
     // panel se queda con la versión nueva. Si la lectura falla, el panel se
     // queda con el vehículo que ya tiene.
-    _suscripcion = observar(vehiculo.duenoUid).listen(
-      _recibir,
-      onError: (Object _) {},
-    );
+    _suscripcion = observar(
+      vehiculo.duenoUid,
+    ).listen(_recibir, onError: (Object _) {});
   }
 
   final ActualizarKilometraje _actualizarKilometraje;
