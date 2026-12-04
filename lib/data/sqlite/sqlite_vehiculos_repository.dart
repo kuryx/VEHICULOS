@@ -67,6 +67,10 @@ class SqliteVehiculosRepository implements VehiculosRepository {
     );
   }
 
+  // La base del teléfono no depende de la red: nunca se está sin conexión.
+  @override
+  Stream<bool> sinConexion() => Stream.value(false);
+
   Stream<List<Vehiculo>> _observar(String filtro, String uid) async* {
     // shortcut: un cambio que llegue durante la primera lectura se pierde, usar un controlador con onListen si importa.
     yield await _leer(filtro, uid);

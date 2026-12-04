@@ -26,6 +26,9 @@ class VehiculosConFalla implements VehiculosRepository {
     if (fallar) throw const Falla('base-local');
   }
 
+  @override
+  Stream<bool> sinConexion() => Stream.value(false);
+
   Stream<List<Vehiculo>> _observar(bool Function(Vehiculo) incluye) {
     if (fallar) return Stream.error(const Falla('base-local'));
     return Stream.value([

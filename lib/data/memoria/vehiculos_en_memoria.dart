@@ -31,6 +31,10 @@ class VehiculosEnMemoria implements VehiculosRepository {
     _cambios.add(null);
   }
 
+  // En memoria no hay nube: nunca se está sin conexión.
+  @override
+  Stream<bool> sinConexion() => Stream.value(false);
+
   // Como el repositorio SQLite de clean_app: primero lo que hay y después,
   // con cada aviso de _cambios, la lista otra vez.
   Stream<List<Vehiculo>> _observar(bool Function(Vehiculo) incluye) async* {
