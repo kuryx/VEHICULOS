@@ -4,7 +4,9 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/actualizar_kilometraje.dart';
 import 'package:vehiculos/domain/usecases/calcular_dias_para_vencer.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
+import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
 import 'package:vehiculos/presentation/mantenimientos/mantenimientos_pantalla.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_view_model.dart';
 
@@ -36,6 +38,7 @@ class _PanelVehiculoState extends State<PanelVehiculo> {
     super.initState();
     _vm = PanelVehiculoViewModel(
       observar: ObservarVehiculosDelConductor(widget.vehiculos),
+      observarConexion: ObservarConexion(widget.vehiculos),
       actualizarKilometraje: ActualizarKilometraje(widget.vehiculos),
       calcularDias: const CalcularDiasParaVencer(),
       vehiculo: widget.vehiculo,
@@ -66,63 +69,81 @@ class _PanelVehiculoState extends State<PanelVehiculo> {
       listenable: _vm,
       builder: (context, _) {
         final vehiculo = _vm.vehiculo;
+        final sinConexion = _vm.sinConexion;
         return Scaffold(
           appBar: AppBar(title: Text(vehiculo.placa)),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${vehiculo.kmActual} km',
-                        style: Theme.of(context).textTheme.displaySmall,
-                      ),
-                    ),
-                    OutlinedButton(
-                      onPressed: _actualizarKm,
-                      child: const Text('Actualizar'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  child: ListTile(
-                    title: const Text('Próximo mantenimiento'),
-                    subtitle: Text(_proximoMantenimiento(vehiculo)),
-                  ),
-                ),
-                for (final documento in vehiculo.documentos)
-                  _TarjetaDocumento(
-                    documento: documento,
-                    dias: _vm.diasPara(documento),
-                  ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Pico y placa hoy: consulta la rotación de Medellín',
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => Mantenimientos(
-                          vehiculo: _vm.vehiculo,
-                          vehiculos: widget.vehiculos,
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('Ver mantenimientos'),
-                ),
-              ],
-            ),
+          body: Column(
+            children: [
+              if (sinConexion) const AvisoSinConexion(),
+              Expanded(child: _contenido(context, vehiculo, sinConexion)),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _contenido(BuildContext context, Vehiculo vehiculo, bool sinConexion) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${vehiculo.kmActual} km',
+                  style: Theme.of(context).textTheme.displaySmall,
+                ),
+              ),
+              OutlinedButton(
+                onPressed: sinConexion ? null : _actualizarKm,
+                child: const Text('Actualizar'),
+              ),
+            ],
+          ),
+          if (sinConexion)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Actualizar el kilometraje necesita conexión.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              title: const Text('Próximo mantenimiento'),
+              subtitle: Text(_proximoMantenimiento(vehiculo)),
+            ),
+          ),
+          for (final documento in vehiculo.documentos)
+            _TarjetaDocumento(
+              documento: documento,
+              dias: _vm.diasPara(documento),
+            ),
+          const SizedBox(height: 16),
+          const Text('Pico y placa hoy: consulta la rotación de Medellín'),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => Mantenimientos(
+                    vehiculo: _vm.vehiculo,
+                    vehiculos: widget.vehiculos,
+                  ),
+                ),
+              );
+            },
+            child: const Text('Ver mantenimientos'),
+          ),
+        ],
+      ),
     );
   }
 

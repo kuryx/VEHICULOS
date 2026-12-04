@@ -5,6 +5,7 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/actualizar_kilometraje.dart';
 import 'package:vehiculos/domain/usecases/calcular_dias_para_vencer.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_view_model.dart';
 
@@ -18,6 +19,7 @@ final ahora = DateTime(2026, 10, 1, 9, 15);
 PanelVehiculoViewModel crear(VehiculosRepository fuente) {
   final vm = PanelVehiculoViewModel(
     observar: ObservarVehiculosDelConductor(fuente),
+    observarConexion: ObservarConexion(fuente),
     actualizarKilometraje: ActualizarKilometraje(fuente),
     calcularDias: const CalcularDiasParaVencer(),
     // ABC12D, con 4800 km.
