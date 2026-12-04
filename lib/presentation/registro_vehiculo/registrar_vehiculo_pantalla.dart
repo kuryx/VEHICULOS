@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/presentation/comun/vista_cargando.dart';
 import 'package:vehiculos/presentation/comun/vista_error.dart';
 import 'package:vehiculos/presentation/comun/vista_vacia.dart';
@@ -37,6 +38,7 @@ class _RegistrarVehiculoState extends State<RegistrarVehiculo> {
     widget.vehiculos,
     widget.usuario.id,
   );
+  late final _sinConexion = ObservarConexion(widget.vehiculos)();
 
   String _tipo = 'moto';
   String? _tallerUid;
@@ -205,6 +207,35 @@ class _RegistrarVehiculoState extends State<RegistrarVehiculo> {
     );
   }
 
+  // Sin conexión el botón queda bloqueado y debajo se dice por qué.
+  Widget _botonGuardar() {
+    return StreamBuilder<bool>(
+      stream: _sinConexion,
+      builder: (context, conexion) {
+        final sinConexion = conexion.data ?? false;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListenableBuilder(
+              listenable: _vm,
+              builder: (context, _) => FilledButton(
+                onPressed: sinConexion || _vm.guardando ? null : _guardar,
+                child: Text(_vm.guardando ? 'Guardando...' : 'Guardar'),
+              ),
+            ),
+            if (sinConexion) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Registrar un vehículo necesita conexión.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -240,13 +271,7 @@ class _RegistrarVehiculoState extends State<RegistrarVehiculo> {
               _fecha('Vence el impuesto', _impuesto, (f) => _impuesto = f),
               _taller(),
               const SizedBox(height: 24),
-              ListenableBuilder(
-                listenable: _vm,
-                builder: (context, _) => FilledButton(
-                  onPressed: _vm.guardando ? null : _guardar,
-                  child: Text(_vm.guardando ? 'Guardando...' : 'Guardar'),
-                ),
-              ),
+              _botonGuardar(),
             ],
           ),
         ),
