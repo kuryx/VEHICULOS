@@ -369,3 +369,7 @@ onTap: () {
 **Qué descartamos.** Una pantalla aparte de Documentación (P-07): se integró en el panel del vehículo. Las notificaciones push para esta versión.
 
 **Qué escribimos nosotros.** El problema original y los stakeholders del SRS de agosto, la elección del tema y de los roles, el caso real de la sección 2, los mockups, las referencias y el código de las pantallas.
+
+**Qué descartamos.** Una pantalla aparte de Documentación (P-07): se integró en el panel del vehículo. Las notificaciones push para esta versión.
+
+**Qué escribimos nosotros.** El problema original y los stakeholders del SRS de agosto, la elección del tema y de los roles, el caso real de la sección 2, los mockups, las referencias y el código de las pantallas.
