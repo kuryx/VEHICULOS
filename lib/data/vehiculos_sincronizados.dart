@@ -91,9 +91,13 @@ class VehiculosSincronizados implements VehiculosRepository {
         delLocal = local.listen(controlador.add, onError: controlador.addError);
         delRemoto = remoto.listen(copiar, onError: controlador.addError);
       },
-      onCancel: () async {
-        await delLocal?.cancel();
-        await delRemoto?.cancel();
+      // Primero el remoto, para que Firestore deje de escuchar ya. El cancel
+      // del local no se espera: un stream async* detenido en un await for
+      // solo termina cuando le llega el siguiente cambio.
+      onCancel: () {
+        final cancelarRemoto = delRemoto?.cancel();
+        delLocal?.cancel();
+        return cancelarRemoto;
       },
     );
     return controlador.stream;
