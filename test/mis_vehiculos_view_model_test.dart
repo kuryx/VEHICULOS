@@ -3,6 +3,7 @@ import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/memoria/vehiculos_en_memoria.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/calcular_alerta_mas_proxima.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
@@ -13,11 +14,16 @@ import 'fakes/vehiculos_con_falla.dart';
 
 Future<void> esperar() => Future<void>.delayed(Duration.zero);
 
+// El reloj fijo del ViewModel en estas pruebas.
+final hoy = DateTime(2026, 12, 4, 9, 30);
+
 MisVehiculosViewModel crear(VehiculosRepository fuente, String uid) {
   final vm = MisVehiculosViewModel(
     ObservarVehiculosDelConductor(fuente),
     ObservarConexion(fuente),
     uid,
+    calcularAlerta: const CalcularAlertaMasProxima(),
+    reloj: () => hoy,
   );
   addTearDown(vm.dispose);
   return vm;
@@ -90,6 +96,8 @@ void main() {
       ObservarVehiculosDelConductor(fuente),
       ObservarConexion(fuente),
       'conductor-demo',
+      calcularAlerta: const CalcularAlertaMasProxima(),
+      reloj: () => hoy,
     );
     await esperar();
     var avisos = 0;
