@@ -42,9 +42,6 @@ class VehiculoDto {
   // En la fila las fechas son texto ISO 8601, y items y documentos son texto
   // JSON: siempre se leen y se escriben junto con el vehículo.
   factory VehiculoDto.desdeFila(Map<String, Object?> fila) {
-    final items = jsonDecode(fila['items'] as String) as List<dynamic>;
-    final documentos =
-        jsonDecode(fila['documentos'] as String) as List<dynamic>;
     return VehiculoDto(
       id: fila['id'] as String,
       duenoUid: fila['dueno_uid'] as String,
@@ -57,13 +54,31 @@ class VehiculoDto {
       ciudad: fila['ciudad'] as String,
       kmActual: fila['km_actual'] as int,
       fechaKm: DateTime.parse(fila['fecha_km'] as String),
-      items: [
-        for (final mapa in items) _itemDesdeMapa(mapa as Map<String, dynamic>),
-      ],
-      documentos: [
-        for (final mapa in documentos)
-          _documentoDesdeMapa(mapa as Map<String, dynamic>),
-      ],
+      items: _itemsDesde(jsonDecode(fila['items'] as String) as List<dynamic>),
+      documentos: _documentosDesde(
+        jsonDecode(fila['documentos'] as String) as List<dynamic>,
+      ),
+    );
+  }
+
+  // La misma representación que la fila: fechas en texto ISO 8601, e items y
+  // documentos como listas de mapas (en la fila esas listas van como JSON).
+  // El id es el del documento, que es la placa.
+  factory VehiculoDto.desdeFirestore(String id, Map<String, dynamic> datos) {
+    return VehiculoDto(
+      id: id,
+      duenoUid: datos['duenoUid'] as String,
+      tallerUid: datos['tallerUid'] as String,
+      placa: datos['placa'] as String,
+      tipo: datos['tipo'] as String,
+      marca: datos['marca'] as String,
+      modelo: datos['modelo'] as String,
+      anio: (datos['anio'] as num).toInt(),
+      ciudad: datos['ciudad'] as String,
+      kmActual: (datos['kmActual'] as num).toInt(),
+      fechaKm: DateTime.parse(datos['fechaKm'] as String),
+      items: _itemsDesde(datos['items'] as List<dynamic>),
+      documentos: _documentosDesde(datos['documentos'] as List<dynamic>),
     );
   }
 
@@ -94,11 +109,35 @@ class VehiculoDto {
       'ciudad': ciudad,
       'km_actual': kmActual,
       'fecha_km': fechaKm.toIso8601String(),
-      'items': jsonEncode([for (final item in items) _itemAMapa(item)]),
-      'documentos': jsonEncode([
-        for (final documento in documentos) _documentoAMapa(documento),
-      ]),
+      'items': jsonEncode(_itemsAMapas()),
+      'documentos': jsonEncode(_documentosAMapas()),
     };
+  }
+
+  // Sin id: el id es el del documento.
+  Map<String, Object?> aFirestore() {
+    return {
+      'duenoUid': duenoUid,
+      'tallerUid': tallerUid,
+      'placa': placa,
+      'tipo': tipo,
+      'marca': marca,
+      'modelo': modelo,
+      'anio': anio,
+      'ciudad': ciudad,
+      'kmActual': kmActual,
+      'fechaKm': fechaKm.toIso8601String(),
+      'items': _itemsAMapas(),
+      'documentos': _documentosAMapas(),
+    };
+  }
+
+  List<Map<String, Object?>> _itemsAMapas() {
+    return [for (final item in items) _itemAMapa(item)];
+  }
+
+  List<Map<String, Object?>> _documentosAMapas() {
+    return [for (final documento in documentos) _documentoAMapa(documento)];
   }
 
   // Listas nuevas y modificables: Mantenimientos y Taller todavía escriben
@@ -120,6 +159,22 @@ class VehiculoDto {
       documentos: List.of(documentos),
     );
   }
+}
+
+// Map.from porque los mapas que vienen dentro de una lista pueden no llegar
+// con el tipo Map<String, dynamic>.
+List<ItemMantenimiento> _itemsDesde(List<dynamic> mapas) {
+  return [
+    for (final mapa in mapas)
+      _itemDesdeMapa(Map<String, dynamic>.from(mapa as Map)),
+  ];
+}
+
+List<Documento> _documentosDesde(List<dynamic> mapas) {
+  return [
+    for (final mapa in mapas)
+      _documentoDesdeMapa(Map<String, dynamic>.from(mapa as Map)),
+  ];
 }
 
 Map<String, Object?> _itemAMapa(ItemMantenimiento item) {

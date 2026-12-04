@@ -9,4 +9,9 @@ abstract interface class VehiculosRepository {
 
   /// Crea el vehículo o lo reemplaza si ya existe uno con el mismo id.
   Future<void> guardar(Vehiculo vehiculo);
+
+  /// true cuando la nube no responde y se está mostrando la copia local;
+  /// false cuando hay conexión. Emite primero el estado actual y después
+  /// cada cambio.
+  Stream<bool> sinConexion();
 }

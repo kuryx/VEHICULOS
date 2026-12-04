@@ -9,6 +9,46 @@ Vehiculo idaYVuelta(Vehiculo vehiculo) {
   return VehiculoDto.desdeFila(fila).aEntidad();
 }
 
+Vehiculo idaYVueltaFirestore(Vehiculo vehiculo) {
+  final datos = VehiculoDto.desdeEntidad(vehiculo).aFirestore();
+  return VehiculoDto.desdeFirestore(
+    vehiculo.placa,
+    Map<String, dynamic>.from(datos),
+  ).aEntidad();
+}
+
+void expectIguales(Vehiculo vuelta, Vehiculo original) {
+  expect(vuelta.id, original.id);
+  expect(vuelta.duenoUid, original.duenoUid);
+  expect(vuelta.tallerUid, original.tallerUid);
+  expect(vuelta.placa, original.placa);
+  expect(vuelta.tipo, original.tipo);
+  expect(vuelta.marca, original.marca);
+  expect(vuelta.modelo, original.modelo);
+  expect(vuelta.anio, original.anio);
+  expect(vuelta.ciudad, original.ciudad);
+  expect(vuelta.kmActual, original.kmActual);
+  expect(vuelta.fechaKm, original.fechaKm);
+
+  expect(vuelta.items, hasLength(original.items.length));
+  for (var i = 0; i < original.items.length; i++) {
+    expect(vuelta.items[i].nombre, original.items[i].nombre);
+    expect(vuelta.items[i].intervaloKm, original.items[i].intervaloKm);
+    expect(vuelta.items[i].intervaloMeses, original.items[i].intervaloMeses);
+    expect(vuelta.items[i].ultimoKm, original.items[i].ultimoKm);
+    expect(vuelta.items[i].ultimaFecha, original.items[i].ultimaFecha);
+  }
+
+  expect(vuelta.documentos, hasLength(original.documentos.length));
+  for (var i = 0; i < original.documentos.length; i++) {
+    expect(vuelta.documentos[i].tipo, original.documentos[i].tipo);
+    expect(
+      vuelta.documentos[i].fechaVencimiento,
+      original.documentos[i].fechaVencimiento,
+    );
+  }
+}
+
 void main() {
   final original = Vehiculo(
     id: 'ABC12D',
@@ -61,40 +101,7 @@ void main() {
     });
 
     test('un vehículo pasa a fila y vuelve con todos los campos iguales', () {
-      final vuelta = idaYVuelta(original);
-
-      expect(vuelta.id, original.id);
-      expect(vuelta.duenoUid, original.duenoUid);
-      expect(vuelta.tallerUid, original.tallerUid);
-      expect(vuelta.placa, original.placa);
-      expect(vuelta.tipo, original.tipo);
-      expect(vuelta.marca, original.marca);
-      expect(vuelta.modelo, original.modelo);
-      expect(vuelta.anio, original.anio);
-      expect(vuelta.ciudad, original.ciudad);
-      expect(vuelta.kmActual, original.kmActual);
-      expect(vuelta.fechaKm, original.fechaKm);
-
-      expect(vuelta.items, hasLength(original.items.length));
-      for (var i = 0; i < original.items.length; i++) {
-        expect(vuelta.items[i].nombre, original.items[i].nombre);
-        expect(vuelta.items[i].intervaloKm, original.items[i].intervaloKm);
-        expect(
-          vuelta.items[i].intervaloMeses,
-          original.items[i].intervaloMeses,
-        );
-        expect(vuelta.items[i].ultimoKm, original.items[i].ultimoKm);
-        expect(vuelta.items[i].ultimaFecha, original.items[i].ultimaFecha);
-      }
-
-      expect(vuelta.documentos, hasLength(original.documentos.length));
-      for (var i = 0; i < original.documentos.length; i++) {
-        expect(vuelta.documentos[i].tipo, original.documentos[i].tipo);
-        expect(
-          vuelta.documentos[i].fechaVencimiento,
-          original.documentos[i].fechaVencimiento,
-        );
-      }
+      expectIguales(idaYVuelta(original), original);
     });
 
     test('al leer, items y documentos quedan modificables', () {
@@ -108,6 +115,54 @@ void main() {
       expect(vuelta.items[0].ultimoKm, 4800);
       expect(vuelta.documentos, hasLength(3));
       expect(original.items[0].ultimoKm, 3000);
+    });
+
+    test('para Firestore: fechas en ISO 8601 y listas de mapas, sin id', () {
+      final datos = VehiculoDto.desdeEntidad(original).aFirestore();
+      expect(datos.containsKey('id'), isFalse);
+      expect(datos['duenoUid'], 'conductor-demo');
+      expect(datos['tallerUid'], 'taller-demo');
+      expect(datos['fechaKm'], '2026-09-20T07:30:15.250');
+      expect(datos['items'], isA<List<Object?>>());
+      final primerItem = (datos['items'] as List<Object?>).first;
+      expect(primerItem, {
+        'nombre': 'Cambio de aceite',
+        'intervaloKm': 3000,
+        'intervaloMeses': 3,
+        'ultimoKm': 3000,
+        'ultimaFecha': '2026-06-15T00:00:00.000',
+      });
+      expect((datos['documentos'] as List<Object?>).first, {
+        'tipo': 'SOAT',
+        'fechaVencimiento': '2026-10-06T00:00:00.000',
+      });
+    });
+
+    test('pasa a Firestore y vuelve con todos los campos iguales', () {
+      expectIguales(idaYVueltaFirestore(original), original);
+    });
+
+    test('desde Firestore el id es el del documento', () {
+      final datos = VehiculoDto.desdeEntidad(original).aFirestore();
+      final dto = VehiculoDto.desdeFirestore('KLM456', datos);
+      expect(dto.id, 'KLM456');
+    });
+
+    test('desde Firestore acepta mapas sin tipo y números como double', () {
+      // Así pueden llegar si el documento se escribe a mano en la consola.
+      final datos = Map<String, dynamic>.from(
+        VehiculoDto.desdeEntidad(original).aFirestore(),
+      );
+      datos['anio'] = 2023.0;
+      datos['kmActual'] = 4800.0;
+      datos['items'] = [
+        for (final m in datos['items'] as List<Object?>)
+          Map<Object?, Object?>.from(m as Map),
+      ];
+      final vuelta = VehiculoDto.desdeFirestore('ABC12D', datos).aEntidad();
+      expect(vuelta.anio, 2023);
+      expect(vuelta.kmActual, 4800);
+      expect(vuelta.items.first.nombre, 'Cambio de aceite');
     });
   });
 }
