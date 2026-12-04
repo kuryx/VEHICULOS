@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
-import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/presentation/cuenta/cuenta_view_model.dart';
+import 'package:vehiculos/presentation/cuenta/registro_cuenta_pantalla.dart';
 import 'package:vehiculos/presentation/taller/taller_pantalla.dart';
 import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_pantalla.dart';
 
@@ -24,6 +25,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
   final _correo = TextEditingController();
   final _clave = TextEditingController();
   bool _ocultar = true;
+  late final _viewModel = CuentaViewModel(widget.cuenta);
 
   Future<void> _iniciarSesion() async {
     if (_correo.text.trim().isEmpty || _clave.text.isEmpty) {
@@ -33,43 +35,66 @@ class _PantallaLoginState extends State<PantallaLogin> {
       return;
     }
 
-    try {
-      await widget.cuenta.iniciar(_correo.text.trim(), _clave.text);
-    } on Falla {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Correo o contraseña incorrectos')),
-      );
+    final ok = await _viewModel.iniciar(_correo.text.trim(), _clave.text);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_viewModel.mensajeDeError!)));
       return;
     }
 
+    await _entrar();
+  }
+
+  Future<void> _abrirRegistro() async {
+    final creada = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PantallaRegistroCuenta(cuenta: widget.cuenta),
+      ),
+    );
+    if (creada == true && mounted) await _entrar();
+  }
+
+  // Lleva a la pantalla que corresponde según el rol. Al volver de ella,
+  // cierra la sesión.
+  Future<void> _entrar() async {
     final Usuario? usuario = await widget.cuenta.sesion().first;
     if (usuario == null || !mounted) return;
 
-    if (usuario.rol == 'conductor') {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) =>
-              MisVehiculos(usuario: usuario, vehiculos: widget.vehiculos),
-        ),
-      );
-    } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) =>
-              Taller(mecanico: usuario, vehiculos: widget.vehiculos),
-        ),
-      );
-    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => usuario.rol == 'conductor'
+            ? MisVehiculos(usuario: usuario, vehiculos: widget.vehiculos)
+            : Taller(mecanico: usuario, vehiculos: widget.vehiculos),
+      ),
+    );
+
+    await widget.cuenta.salir();
+    if (mounted) _clave.clear();
   }
 
   @override
   void dispose() {
     _correo.dispose();
     _clave.dispose();
+    _viewModel.dispose();
     super.dispose();
+  }
+
+  InputDecoration _decoracion({Widget? icono}) {
+    return InputDecoration(
+      filled: true,
+      fillColor: Colors.grey.shade100,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      suffixIcon: icono,
+    );
   }
 
   @override
@@ -94,18 +119,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
               TextField(
                 controller: _correo,
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                ),
+                decoration: _decoracion(),
               ),
 
               // CONTRASEÑA
@@ -115,18 +129,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
               TextField(
                 controller: _clave,
                 obscureText: _ocultar,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                  suffixIcon: IconButton(
+                decoration: _decoracion(
+                  icono: IconButton(
                     icon: Icon(
                       _ocultar ? Icons.visibility_off : Icons.visibility,
                     ),
@@ -143,16 +147,28 @@ class _PantallaLoginState extends State<PantallaLogin> {
               const SizedBox(height: 28),
               SizedBox(
                 height: 46,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF1E50C8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                child: ListenableBuilder(
+                  listenable: _viewModel,
+                  builder: (context, _) => FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E50C8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: _viewModel.cargando ? null : _iniciarSesion,
+                    child: Text(
+                      _viewModel.cargando ? 'Ingresando...' : 'Iniciar sesión',
                     ),
                   ),
-                  onPressed: _iniciarSesion,
-                  child: const Text('Iniciar sesión'),
                 ),
+              ),
+
+              // REGISTRO
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: _abrirRegistro,
+                child: const Text('Crear una cuenta'),
               ),
             ],
           ),

@@ -1,6 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:vehiculos/data/memoria/cuenta_en_memoria.dart';
+import 'package:vehiculos/data/firestore/firebase_cuenta_repository.dart';
 import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/sqlite/sqlite_vehiculos_repository.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
@@ -12,7 +12,7 @@ import 'package:vehiculos/presentation/cuenta/login_pantalla.dart';
 // fuente de datos y se entrega a las pantallas por constructor.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Firebase queda listo; la cuenta sigue en memoria por ahora.
+  // La cuenta usa Firebase Authentication.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // Los vehículos viven en la copia local de SQLite. La semilla es temporal:
   // carga los vehículos de ejemplo la primera vez que se crea la base, y se
@@ -20,7 +20,7 @@ Future<void> main() async {
   final vehiculos = await SqliteVehiculosRepository.abrir(
     semilla: vehiculosDeEjemplo,
   );
-  runApp(MainApp(cuenta: CuentaEnMemoria(), vehiculos: vehiculos));
+  runApp(MainApp(cuenta: FirebaseCuentaRepository(), vehiculos: vehiculos));
 }
 
 class MainApp extends StatelessWidget {
