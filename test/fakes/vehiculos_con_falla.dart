@@ -2,9 +2,9 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 
-/// Repositorio falso: mientras [fallar] sea true, observar termina con
-/// Falla('base-local'), como una base local que no se puede leer. Cuando
-/// [fallar] es false, devuelve [vehiculos].
+/// Repositorio falso: mientras [fallar] sea true, observar y guardar terminan
+/// con Falla('base-local'), como una base local que no se puede leer ni
+/// escribir. Cuando [fallar] es false, observar devuelve [vehiculos].
 class VehiculosConFalla implements VehiculosRepository {
   VehiculosConFalla(this.vehiculos);
 
@@ -22,7 +22,9 @@ class VehiculosConFalla implements VehiculosRepository {
   }
 
   @override
-  Future<void> guardar(Vehiculo vehiculo) async {}
+  Future<void> guardar(Vehiculo vehiculo) async {
+    if (fallar) throw const Falla('base-local');
+  }
 
   Stream<List<Vehiculo>> _observar(bool Function(Vehiculo) incluye) {
     if (fallar) return Stream.error(const Falla('base-local'));
