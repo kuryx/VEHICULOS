@@ -3,22 +3,33 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
 
 class MisVehiculosViewModel extends ChangeNotifier {
-  MisVehiculosViewModel(this._observar, this._uid) {
+  MisVehiculosViewModel(this._observar, this._observarConexion, this._uid) {
+    _conexion = _observarConexion().listen(
+      _recibirConexion,
+      onError: (Object _) {},
+    );
     _escuchar();
   }
 
   final ObservarVehiculosDelConductor _observar;
+  final ObservarConexion _observarConexion;
   final String _uid;
   StreamSubscription<List<Vehiculo>>? _suscripcion;
+  late final StreamSubscription<bool> _conexion;
   bool _cerrado = false;
 
   EstadoCarga estado = EstadoCarga.cargando;
   List<Vehiculo> vehiculos = const [];
   String? mensajeDeError;
+
+  /// true mientras no hay conexión con la nube: la lista es la copia del
+  /// teléfono y registrar un vehículo no se puede.
+  bool sinConexion = false;
 
   void reintentar() => _escuchar();
 
@@ -45,9 +56,18 @@ class MisVehiculosViewModel extends ChangeNotifier {
     );
   }
 
+  void _recibirConexion(bool valor) {
+    if (valor == sinConexion) return;
+    sinConexion = valor;
+    _notificar();
+  }
+
   String _mensajeDe(Object error) {
     if (error is Falla && error.codigo == 'base-local') {
       return 'No se pudieron leer los vehículos guardados en el teléfono.';
+    }
+    if (error is Falla && error.codigo == 'permission-denied') {
+      return 'No tienes permiso para ver estos vehículos.';
     }
     return 'No se pudieron cargar tus vehículos.';
   }
@@ -60,6 +80,7 @@ class MisVehiculosViewModel extends ChangeNotifier {
   void dispose() {
     _cerrado = true;
     _suscripcion?.cancel();
+    _conexion.cancel();
     super.dispose();
   }
 }

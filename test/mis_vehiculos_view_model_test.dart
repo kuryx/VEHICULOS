@@ -1,17 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/memoria/vehiculos_en_memoria.dart';
+import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
 import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_view_model.dart';
 
+import 'fakes/remoto_falso.dart';
 import 'fakes/vehiculos_con_falla.dart';
 
 Future<void> esperar() => Future<void>.delayed(Duration.zero);
 
 MisVehiculosViewModel crear(VehiculosRepository fuente, String uid) {
-  final vm = MisVehiculosViewModel(ObservarVehiculosDelConductor(fuente), uid);
+  final vm = MisVehiculosViewModel(
+    ObservarVehiculosDelConductor(fuente),
+    ObservarConexion(fuente),
+    uid,
+  );
   addTearDown(vm.dispose);
   return vm;
 }
@@ -81,6 +88,7 @@ void main() {
     final fuente = VehiculosEnMemoria();
     final vm = MisVehiculosViewModel(
       ObservarVehiculosDelConductor(fuente),
+      ObservarConexion(fuente),
       'conductor-demo',
     );
     await esperar();
@@ -94,5 +102,59 @@ void main() {
     await esperar();
 
     expect(avisos, 0);
+  });
+
+  group('sinConexion', () {
+    test('refleja lo que dice el repositorio y avisa al cambiar', () async {
+      final fuente = RemotoFalso();
+      final vm = crear(fuente, 'conductor-demo');
+      await esperar();
+      expect(vm.sinConexion, isFalse);
+      var avisos = 0;
+      vm.addListener(() => avisos++);
+
+      fuente.cambiarConexion(sinConexion: true);
+      await esperar();
+      expect(vm.sinConexion, isTrue);
+      expect(avisos, 1);
+
+      fuente.cambiarConexion(sinConexion: false);
+      await esperar();
+      expect(vm.sinConexion, isFalse);
+      expect(avisos, 2);
+    });
+
+    test('empieza en true si ya no había conexión', () async {
+      final fuente = RemotoFalso()..cambiarConexion(sinConexion: true);
+      final vm = crear(fuente, 'conductor-demo');
+      await esperar();
+
+      expect(vm.sinConexion, isTrue);
+    });
+
+    test('sin conexión sigue mostrando la lista que ya tenía', () async {
+      final fuente = RemotoFalso();
+      final vm = crear(fuente, 'conductor-demo');
+      fuente.enviar(vehiculosDeEjemplo);
+      await esperar();
+      expect(vm.vehiculos, hasLength(2));
+
+      fuente.cambiarConexion(sinConexion: true);
+      await esperar();
+
+      expect(vm.estado, EstadoCarga.listo);
+      expect(vm.vehiculos, hasLength(2));
+    });
+  });
+
+  test('un permission-denied deja un mensaje para el usuario', () async {
+    final fuente = RemotoFalso();
+    final vm = crear(fuente, 'conductor-demo');
+
+    fuente.enviarError(const Falla('permission-denied'));
+    await esperar();
+
+    expect(vm.estado, EstadoCarga.error);
+    expect(vm.mensajeDeError, 'No tienes permiso para ver estos vehículos.');
   });
 }

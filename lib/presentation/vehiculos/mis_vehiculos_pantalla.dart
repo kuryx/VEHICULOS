@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
+import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
 import 'package:vehiculos/presentation/comun/vista_cargando.dart';
 import 'package:vehiculos/presentation/comun/vista_error.dart';
@@ -33,6 +35,7 @@ class _MisVehiculosState extends State<MisVehiculos> {
     super.initState();
     _vm = MisVehiculosViewModel(
       ObservarVehiculosDelConductor(widget.vehiculos),
+      ObservarConexion(widget.vehiculos),
       widget.usuario.id,
     );
   }
@@ -61,6 +64,12 @@ class _MisVehiculosState extends State<MisVehiculos> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ListenableBuilder(
+            listenable: _vm,
+            builder: (context, _) => _vm.sinConexion
+                ? const AvisoSinConexion()
+                : const SizedBox.shrink(),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
@@ -114,15 +123,70 @@ class _MisVehiculosState extends State<MisVehiculos> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const RegistrarVehiculo()),
-          );
-        },
-        child: const Icon(Icons.add),
+      floatingActionButton: ListenableBuilder(
+        listenable: _vm,
+        builder: (context, _) => _BotonRegistrar(
+          sinConexion: _vm.sinConexion,
+          alTocar: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const RegistrarVehiculo(),
+              ),
+            );
+          },
+        ),
       ),
+    );
+  }
+}
+
+/// El botón +. Sin conexión queda deshabilitado y encima dice por qué.
+class _BotonRegistrar extends StatelessWidget {
+  const _BotonRegistrar({required this.sinConexion, required this.alTocar});
+
+  final bool sinConexion;
+  final VoidCallback alTocar;
+
+  static const motivo = 'Registrar un vehículo necesita conexión';
+
+  @override
+  Widget build(BuildContext context) {
+    if (!sinConexion) {
+      return FloatingActionButton(
+        onPressed: alTocar,
+        tooltip: 'Registrar vehículo',
+        child: const Icon(Icons.add),
+      );
+    }
+    final colores = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Material(
+          color: colores.inverseSurface,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(
+              motivo,
+              style: TextStyle(color: colores.onInverseSurface),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Con onPressed en null no responde; los colores son los de un botón
+        // deshabilitado de Material.
+        FloatingActionButton(
+          onPressed: null,
+          tooltip: motivo,
+          elevation: 0,
+          backgroundColor: colores.onSurface.withValues(alpha: 0.12),
+          foregroundColor: colores.onSurface.withValues(alpha: 0.38),
+          child: const Icon(Icons.add),
+        ),
+      ],
     );
   }
 }
