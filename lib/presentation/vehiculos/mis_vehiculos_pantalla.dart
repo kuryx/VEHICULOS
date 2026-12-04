@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/calcular_alerta_mas_proxima.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
@@ -37,6 +38,8 @@ class _MisVehiculosState extends State<MisVehiculos> {
       ObservarVehiculosDelConductor(widget.vehiculos),
       ObservarConexion(widget.vehiculos),
       widget.usuario.id,
+      calcularAlerta: const CalcularAlertaMasProxima(),
+      reloj: DateTime.now,
     );
   }
 
@@ -104,6 +107,7 @@ class _MisVehiculosState extends State<MisVehiculos> {
                     final vehiculo = vehiculos[index];
                     return TarjetaVehiculo(
                       vehiculo: vehiculo,
+                      alerta: _vm.alertaDe(vehiculo),
                       onTap: () {
                         Navigator.push(
                           context,

@@ -3,6 +3,7 @@ import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/memoria/vehiculos_en_memoria.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/calcular_alerta_mas_proxima.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
@@ -13,11 +14,16 @@ import 'fakes/vehiculos_con_falla.dart';
 
 Future<void> esperar() => Future<void>.delayed(Duration.zero);
 
+// El reloj fijo del ViewModel en estas pruebas.
+final hoy = DateTime(2026, 12, 4, 9, 30);
+
 MisVehiculosViewModel crear(VehiculosRepository fuente, String uid) {
   final vm = MisVehiculosViewModel(
     ObservarVehiculosDelConductor(fuente),
     ObservarConexion(fuente),
     uid,
+    calcularAlerta: const CalcularAlertaMasProxima(),
+    reloj: () => hoy,
   );
   addTearDown(vm.dispose);
   return vm;
@@ -90,6 +96,8 @@ void main() {
       ObservarVehiculosDelConductor(fuente),
       ObservarConexion(fuente),
       'conductor-demo',
+      calcularAlerta: const CalcularAlertaMasProxima(),
+      reloj: () => hoy,
     );
     await esperar();
     var avisos = 0;
@@ -156,5 +164,58 @@ void main() {
 
     expect(vm.estado, EstadoCarga.error);
     expect(vm.mensajeDeError, 'No tienes permiso para ver estos vehículos.');
+  });
+
+  group('alertas', () {
+    test('expone la alerta de cada vehículo con el reloj', () async {
+      final vm = crear(VehiculosEnMemoria(), 'conductor-demo');
+      await esperar();
+
+      final abc = vm.alertaDe(vm.vehiculos[0])!;
+      final klm = vm.alertaDe(vm.vehiculos[1])!;
+      // Al 04/12/2026: en ABC12D lo que venció antes es el filtro de aire;
+      // en KLM456 el SOAT vence en 11 días.
+      expect(abc.nombre, 'Filtro de aire');
+      expect(abc.vencida, isTrue);
+      expect(klm.nombre, 'SOAT');
+      expect(klm.vencida, isFalse);
+      expect(klm.dias, 11);
+    });
+
+    test('un vehículo al día no tiene alerta', () async {
+      final fuente = VehiculosEnMemoria();
+      final alDia = vehiculosDeEjemplo[1].copiarCon(
+        id: 'XYZ98E',
+        placa: 'XYZ98E',
+        documentos: const [],
+      );
+      await fuente.guardar(alDia);
+      final vm = crear(fuente, 'conductor-demo');
+      await esperar();
+
+      final xyz = vm.vehiculos.firstWhere((v) => v.id == 'XYZ98E');
+      expect(vm.alertaDe(xyz), isNull);
+    });
+
+    test('vuelve a calcular la alerta cuando cambia el vehículo', () async {
+      final fuente = VehiculosEnMemoria();
+      final vm = crear(fuente, 'conductor-demo');
+      await esperar();
+      expect(vm.alertaDe(vm.vehiculos[1])!.nombre, 'SOAT');
+
+      // Renuevan el SOAT de KLM456: queda al día.
+      final klm = vm.vehiculos[1];
+      await fuente.guardar(
+        klm.copiarCon(
+          documentos: [
+            for (final d in klm.documentos)
+              if (d.tipo != 'SOAT') d,
+          ],
+        ),
+      );
+      await esperar();
+
+      expect(vm.alertaDe(vm.vehiculos[1]), isNull);
+    });
   });
 }
