@@ -36,6 +36,20 @@ PanelVehiculoViewModel crear(VehiculosRepository fuente) {
   return vm;
 }
 
+PanelVehiculoViewModel crearCon(VehiculosRepository fuente, Vehiculo vehiculo) {
+  final vm = PanelVehiculoViewModel(
+    observar: ObservarVehiculosDelConductor(fuente),
+    observarConexion: ObservarConexion(fuente),
+    actualizarKilometraje: ActualizarKilometraje(fuente),
+    calcularDias: const CalcularDiasParaVencer(),
+    calcularEstado: const CalcularEstadoItem(),
+    vehiculo: vehiculo,
+    reloj: () => ahora,
+  );
+  addTearDown(vm.dispose);
+  return vm;
+}
+
 Future<Vehiculo> guardadoEn(VehiculosRepository fuente, String id) async {
   final lista = await fuente.observarDelConductor('conductor-demo').first;
   return lista.firstWhere((v) => v.id == id);
@@ -195,6 +209,70 @@ void main() {
         'No tienes permiso para actualizar este vehículo.',
       );
       expect(vm.vehiculo.kmActual, 4800);
+    });
+  });
+
+  group('próximo mantenimiento', () {
+    test('es el ítem más urgente, no el primero de la lista', () {
+      final vm = crear(VehiculosEnMemoria());
+
+      final proximo = vm.proximoMantenimiento!;
+
+      // Al 01/10/2026 en ABC12D están vencidos por fecha el aceite (15/09) y
+      // el filtro de aire y la bujía (10/07): gana el filtro, que es el
+      // primero de los que vencieron antes.
+      expect(proximo.item.nombre, 'Filtro de aire');
+      expect(proximo.resultado.estado, EstadoItem.vencido);
+      expect(proximo.resultado.kmRestantes, 1200);
+      expect(proximo.resultado.fechaEstimada, DateTime(2026, 7, 10));
+    });
+
+    test('si todo está al día, el de fecha estimada más cercana', () {
+      final klm = vehiculosDeEjemplo[1];
+      final vm = crearCon(VehiculosEnMemoria(), klm);
+
+      final proximo = vm.proximoMantenimiento!;
+
+      // Aceite hacia el 01/02/2027 y llantas hacia el 04/06/2027.
+      expect(proximo.item.nombre, 'Cambio de aceite');
+      expect(proximo.resultado.estado, EstadoItem.alDia);
+      expect(proximo.resultado.kmRestantes, 3800);
+    });
+
+    test('un ítem próximo gana a uno al día', () {
+      final klm = vehiculosDeEjemplo[1];
+      // Las llantas quedan a 500 km de su cambio: próximo.
+      final conLlantasProximas = klm.copiarCon(
+        items: [
+          klm.items[0],
+          klm.items[1].copiarCon(ultimoKm: klm.kmActual - 39500),
+        ],
+      );
+      final vm = crearCon(VehiculosEnMemoria(), conLlantasProximas);
+
+      final proximo = vm.proximoMantenimiento!;
+
+      expect(proximo.item.nombre, 'Llantas');
+      expect(proximo.resultado.estado, EstadoItem.proximo);
+      expect(proximo.resultado.kmRestantes, 500);
+    });
+
+    test('sin ítems es null', () {
+      final sinItems = vehiculosDeEjemplo[1].copiarCon(items: []);
+      final vm = crearCon(VehiculosEnMemoria(), sinItems);
+
+      expect(vm.proximoMantenimiento, isNull);
+    });
+
+    test('cambia cuando se actualiza el kilometraje', () async {
+      final klm = vehiculosDeEjemplo[1];
+      final vm = crearCon(VehiculosEnMemoria(), klm);
+      expect(vm.proximoMantenimiento!.resultado.kmRestantes, 3800);
+
+      expect(await vm.actualizarKm('64000'), isTrue);
+
+      expect(vm.proximoMantenimiento!.item.nombre, 'Cambio de aceite');
+      expect(vm.proximoMantenimiento!.resultado.kmRestantes, 1000);
     });
   });
 }
