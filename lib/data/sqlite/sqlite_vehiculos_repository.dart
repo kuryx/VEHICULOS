@@ -13,31 +13,20 @@ class SqliteVehiculosRepository implements CopiaLocalVehiculos {
   final Database _db;
   final _cambios = StreamController<void>.broadcast();
 
-  // La semilla solo se inserta en onCreate, cuando la base se crea por
-  // primera vez en el teléfono. Después ya no se vuelve a insertar.
-  static Future<SqliteVehiculosRepository> abrir({
-    List<Vehiculo> semilla = const [],
-  }) async {
+  // La tabla se crea vacía: los vehículos llegan de la nube.
+  static Future<SqliteVehiculosRepository> abrir() async {
     try {
       final ruta = join(await getDatabasesPath(), 'vehiculos.db');
       final db = await openDatabase(
         ruta,
         version: 1,
-        onCreate: (db, version) async {
-          await db.execute(
+        onCreate: (db, version) {
+          return db.execute(
             'CREATE TABLE vehiculos(id TEXT PRIMARY KEY, dueno_uid TEXT, '
             'taller_uid TEXT, placa TEXT, tipo TEXT, marca TEXT, modelo TEXT, '
             'anio INTEGER, ciudad TEXT, km_actual INTEGER, fecha_km TEXT, '
             'items TEXT, documentos TEXT)',
           );
-          final lote = db.batch();
-          for (final vehiculo in semilla) {
-            lote.insert(
-              'vehiculos',
-              VehiculoDto.desdeEntidad(vehiculo).aFila(),
-            );
-          }
-          await lote.commit(noResult: true);
         },
       );
       return SqliteVehiculosRepository(db);
