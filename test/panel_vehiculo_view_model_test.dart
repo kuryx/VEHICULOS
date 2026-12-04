@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/memoria/vehiculos_en_memoria.dart';
+import 'package:vehiculos/data/vehiculos_sincronizados.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
+import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/actualizar_kilometraje.dart';
 import 'package:vehiculos/domain/usecases/calcular_dias_para_vencer.dart';
@@ -9,6 +11,8 @@ import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_view_model.dart';
 
+import 'fakes/copia_local_falsa.dart';
+import 'fakes/remoto_falso.dart';
 import 'fakes/vehiculos_con_falla.dart';
 
 Future<void> esperar() => Future<void>.delayed(Duration.zero);
@@ -122,5 +126,73 @@ void main() {
 
     // El SOAT de ABC12D vence el 06/10/2026 y el reloj marca el 01/10/2026.
     expect(vm.diasPara(soat), 5);
+  });
+
+  group('sin conexión', () {
+    test('sinConexion refleja lo que dice el repositorio', () async {
+      final fuente = RemotoFalso();
+      final vm = crear(fuente);
+      await esperar();
+      expect(vm.sinConexion, isFalse);
+
+      fuente.cambiarConexion(sinConexion: true);
+      await esperar();
+      expect(vm.sinConexion, isTrue);
+
+      fuente.cambiarConexion(sinConexion: false);
+      await esperar();
+      expect(vm.sinConexion, isFalse);
+    });
+
+    test('actualizar sin conexión deja el mensaje y no guarda nada', () async {
+      final remoto = RemotoFalso()..cambiarConexion(sinConexion: true);
+      final local = CopiaLocalFalsa(vehiculosDeEjemplo);
+      final vm = crear(VehiculosSincronizados(remoto: remoto, local: local));
+      await esperar();
+      expect(vm.sinConexion, isTrue);
+
+      expect(await vm.actualizarKm('5000'), isFalse);
+
+      expect(
+        vm.mensajeDeError,
+        'Sin conexión: el kilometraje no se guardó. Inténtalo de nuevo '
+        'cuando tengas internet.',
+      );
+      expect(vm.vehiculo.kmActual, 4800);
+      expect(remoto.guardados, isEmpty);
+      expect(local.escrituras, 0);
+    });
+
+    test(
+      'actualizar con conexión guarda en la nube y en el teléfono',
+      () async {
+        final remoto = RemotoFalso();
+        final local = CopiaLocalFalsa(vehiculosDeEjemplo);
+        final vm = crear(VehiculosSincronizados(remoto: remoto, local: local));
+        await esperar();
+
+        expect(await vm.actualizarKm('5000'), isTrue);
+
+        expect(vm.vehiculo.kmActual, 5000);
+        expect(remoto.guardados.single.kmActual, 5000);
+        expect(
+          local.vehiculos.firstWhere((v) => v.id == 'ABC12D').kmActual,
+          5000,
+        );
+      },
+    );
+
+    test('un permission-denied deja un mensaje para el usuario', () async {
+      final remoto = RemotoFalso()..falla = const Falla('permission-denied');
+      final vm = crear(remoto);
+
+      expect(await vm.actualizarKm('5000'), isFalse);
+
+      expect(
+        vm.mensajeDeError,
+        'No tienes permiso para actualizar este vehículo.',
+      );
+      expect(vm.vehiculo.kmActual, 4800);
+    });
   });
 }
