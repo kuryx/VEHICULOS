@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:vehiculos/data/copia_local_vehiculos.dart';
 import 'package:vehiculos/data/dtos/vehiculo_dto.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
-import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 
-class SqliteVehiculosRepository implements VehiculosRepository {
+class SqliteVehiculosRepository implements CopiaLocalVehiculos {
   SqliteVehiculosRepository(this._db);
 
   final Database _db;
@@ -64,6 +64,40 @@ class SqliteVehiculosRepository implements VehiculosRepository {
         VehiculoDto.desdeEntidad(vehiculo).aFila(),
         conflictAlgorithm: ConflictAlgorithm.replace,
       ),
+    );
+  }
+
+  @override
+  Future<void> reemplazarDelConductor(String uid, List<Vehiculo> vehiculos) {
+    return _reemplazar('dueno_uid = ?', uid, vehiculos);
+  }
+
+  @override
+  Future<void> reemplazarDelTaller(String uid, List<Vehiculo> vehiculos) {
+    return _reemplazar('taller_uid = ?', uid, vehiculos);
+  }
+
+  // En una transacción: si algo falla no queda la lista a medias. Se inserta
+  // con replace porque el mismo vehículo puede estar ya en la tabla por el
+  // otro uid (el del dueño o el del taller).
+  Future<void> _reemplazar(
+    String filtro,
+    String uid,
+    List<Vehiculo> vehiculos,
+  ) {
+    return _escribir(
+      () => _db.transaction<void>((txn) async {
+        await txn.delete('vehiculos', where: filtro, whereArgs: [uid]);
+        final lote = txn.batch();
+        for (final vehiculo in vehiculos) {
+          lote.insert(
+            'vehiculos',
+            VehiculoDto.desdeEntidad(vehiculo).aFila(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await lote.commit(noResult: true);
+      }),
     );
   }
 
