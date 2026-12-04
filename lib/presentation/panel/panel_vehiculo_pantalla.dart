@@ -4,6 +4,7 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/actualizar_kilometraje.dart';
 import 'package:vehiculos/domain/usecases/calcular_dias_para_vencer.dart';
+import 'package:vehiculos/domain/usecases/calcular_estado_item.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
@@ -41,6 +42,7 @@ class _PanelVehiculoState extends State<PanelVehiculo> {
       observarConexion: ObservarConexion(widget.vehiculos),
       actualizarKilometraje: ActualizarKilometraje(widget.vehiculos),
       calcularDias: const CalcularDiasParaVencer(),
+      calcularEstado: const CalcularEstadoItem(),
       vehiculo: widget.vehiculo,
       reloj: DateTime.now,
     );
@@ -117,7 +119,7 @@ class _PanelVehiculoState extends State<PanelVehiculo> {
           Card(
             child: ListTile(
               title: const Text('Próximo mantenimiento'),
-              subtitle: Text(_proximoMantenimiento(vehiculo)),
+              subtitle: _ProximoMantenimiento(_vm.proximoMantenimiento),
             ),
           ),
           for (final documento in vehiculo.documentos)
@@ -146,14 +148,55 @@ class _PanelVehiculoState extends State<PanelVehiculo> {
       ),
     );
   }
+}
 
-  // Por ahora sigue mostrando el primer ítem; el cálculo del próximo
-  // mantenimiento llega con las tareas de David.
-  String _proximoMantenimiento(Vehiculo vehiculo) {
-    if (vehiculo.items.isEmpty) return 'Sin ítems de mantenimiento';
-    final primerItem = vehiculo.items[0];
-    return '${primerItem.nombre}, cada ${primerItem.intervaloKm} km o '
-        '${primerItem.intervaloMeses} meses';
+class _ProximoMantenimiento extends StatelessWidget {
+  const _ProximoMantenimiento(this.proximo);
+
+  final ProximoMantenimiento? proximo;
+
+  @override
+  Widget build(BuildContext context) {
+    final proximo = this.proximo;
+    if (proximo == null) return const Text('Sin ítems de mantenimiento');
+    final resultado = proximo.resultado;
+
+    final String estado;
+    final Color? color;
+    switch (resultado.estado) {
+      case EstadoItem.vencido:
+        estado = 'Vencido';
+        color = Theme.of(context).colorScheme.error;
+      case EstadoItem.proximo:
+        estado = 'Próximo';
+        color = Colors.amber.shade900;
+      case EstadoItem.alDia:
+        estado = 'Al día';
+        color = null;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: '${proximo.item.nombre}: ',
+            children: [
+              TextSpan(
+                text: estado,
+                style: TextStyle(color: color, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          resultado.vencidoPorKm
+              ? 'Ya pasó el kilometraje del cambio'
+              : 'Faltan ${resultado.kmRestantes} km',
+        ),
+        Text('Fecha estimada: ${formatearFecha(resultado.fechaEstimada)}'),
+      ],
+    );
   }
 }
 
