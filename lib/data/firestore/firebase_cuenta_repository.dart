@@ -1,16 +1,19 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 
 class FirebaseCuentaRepository implements CuentaRepository {
-  FirebaseCuentaRepository([FirebaseAuth? auth])
-    : _auth = auth ?? FirebaseAuth.instance;
+  FirebaseCuentaRepository([FirebaseAuth? auth, FirebaseFirestore? db])
+    : _auth = auth ?? FirebaseAuth.instance,
+      _db = db ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
+  final FirebaseFirestore _db;
 
   @override
-  Stream<Usuario?> sesion() => _auth.userChanges().map(_aUsuario);
+  Stream<Usuario?> sesion() => _auth.userChanges().asyncMap(_aUsuario);
 
   @override
   Future<void> registrar(String nombre, String correo, String clave) async {
@@ -20,7 +23,13 @@ class FirebaseCuentaRepository implements CuentaRepository {
         password: clave,
       );
       await credencial.user?.updateDisplayName(nombre);
-    } on FirebaseAuthException catch (e) {
+      // Toda cuenta nueva queda como conductor.
+      await _db.collection('usuarios').doc(credencial.user!.uid).set({
+        'nombre': nombre,
+        'correo': correo,
+        'rol': 'conductor',
+      });
+    } on FirebaseException catch (e) {
       throw Falla(e.code);
     }
   }
@@ -37,15 +46,24 @@ class FirebaseCuentaRepository implements CuentaRepository {
   @override
   Future<void> salir() => _auth.signOut();
 
-  // Por ahora toda cuenta es de conductor. En J2 el rol se lee de
-  // usuarios/{uid}.
-  Usuario? _aUsuario(User? user) {
+  // El rol se lee de usuarios/{uid}. Si no hay documento o no se puede leer,
+  // se trata como conductor.
+  Future<Usuario?> _aUsuario(User? user) async {
     if (user == null) return null;
+
+    Map<String, dynamic>? datos;
+    try {
+      final documento = await _db.collection('usuarios').doc(user.uid).get();
+      datos = documento.data();
+    } on FirebaseException {
+      datos = null;
+    }
+
     return Usuario(
       id: user.uid,
-      nombre: user.displayName ?? '',
+      nombre: datos?['nombre'] as String? ?? user.displayName ?? '',
       correo: user.email ?? '',
-      rol: 'conductor',
+      rol: datos?['rol'] as String? ?? 'conductor',
     );
   }
 }
