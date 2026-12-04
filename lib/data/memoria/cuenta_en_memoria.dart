@@ -56,6 +56,10 @@ class CuentaEnMemoria implements CuentaRepository {
   @override
   Future<void> salir() async => _cambiar(null);
 
+  @override
+  Future<List<Usuario>> talleres() async =>
+      _usuarios.where((u) => u.rol == 'mecanico').toList();
+
   void _cambiar(Usuario? usuario) {
     _actual = usuario;
     _cambios.add(usuario);

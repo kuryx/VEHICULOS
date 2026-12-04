@@ -11,4 +11,7 @@ abstract interface class CuentaRepository {
   Future<void> iniciar(String correo, String clave);
 
   Future<void> salir();
+
+  /// Las cuentas con rol mecanico, para elegir el taller de un vehículo.
+  Future<List<Usuario>> talleres();
 }

@@ -67,7 +67,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
       context,
       MaterialPageRoute(
         builder: (context) => usuario.rol == 'conductor'
-            ? MisVehiculos(usuario: usuario, vehiculos: widget.vehiculos)
+            ? MisVehiculos(
+                usuario: usuario,
+                cuenta: widget.cuenta,
+                vehiculos: widget.vehiculos,
+              )
             : Taller(mecanico: usuario, vehiculos: widget.vehiculos),
       ),
     );
