@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vehiculos/data/memoria/cuenta_en_memoria.dart';
 import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
+import 'package:vehiculos/data/memoria/preferencias_en_memoria.dart';
 import 'package:vehiculos/data/vehiculos_sincronizados.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
+import 'package:vehiculos/presentation/ajustes/tema_view_model.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
 import 'package:vehiculos/presentation/mantenimientos/mantenimientos_pantalla.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_pantalla.dart';
@@ -63,6 +65,7 @@ void main() {
             vehiculos: vehiculos,
             cuenta: CuentaEnMemoria(),
             festivos: FestivosFalsos(),
+            tema: TemaViewModel(PreferenciasEnMemoria()),
           ),
         ),
       );
@@ -263,7 +266,11 @@ void main() {
     Future<void> abrir(WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Taller(mecanico: mecanico, vehiculos: vehiculos),
+          home: Taller(
+            mecanico: mecanico,
+            vehiculos: vehiculos,
+            tema: TemaViewModel(PreferenciasEnMemoria()),
+          ),
         ),
       );
       await tester.pumpAndSettle();

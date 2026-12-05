@@ -3,6 +3,7 @@ import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 import 'package:vehiculos/domain/repositories/festivos_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/presentation/ajustes/tema_view_model.dart';
 import 'package:vehiculos/presentation/cuenta/cuenta_view_model.dart';
 import 'package:vehiculos/presentation/cuenta/registro_cuenta_pantalla.dart';
 import 'package:vehiculos/presentation/taller/taller_pantalla.dart';
@@ -14,11 +15,13 @@ class PantallaLogin extends StatefulWidget {
     required this.cuenta,
     required this.vehiculos,
     required this.festivos,
+    required this.tema,
   });
 
   final CuentaRepository cuenta;
   final VehiculosRepository vehiculos;
   final FestivosRepository festivos;
+  final TemaViewModel tema;
 
   @override
   State<PantallaLogin> createState() => _PantallaLoginState();
@@ -75,8 +78,13 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 cuenta: widget.cuenta,
                 vehiculos: widget.vehiculos,
                 festivos: widget.festivos,
+                tema: widget.tema,
               )
-            : Taller(mecanico: usuario, vehiculos: widget.vehiculos),
+            : Taller(
+                mecanico: usuario,
+                vehiculos: widget.vehiculos,
+                tema: widget.tema,
+              ),
       ),
     );
 
@@ -95,7 +103,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
   InputDecoration _decoracion({Widget? icono}) {
     return InputDecoration(
       filled: true,
-      fillColor: Colors.grey.shade100,
+      // En tema oscuro, el relleno del tema: sobre el gris claro no se leería
+      // el texto.
+      fillColor: Theme.of(context).brightness == Brightness.dark
+          ? null
+          : Colors.grey.shade100,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Colors.grey.shade300),

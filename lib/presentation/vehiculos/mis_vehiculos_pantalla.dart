@@ -6,6 +6,8 @@ import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/calcular_alerta_mas_proxima.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
+import 'package:vehiculos/presentation/ajustes/boton_tema.dart';
+import 'package:vehiculos/presentation/ajustes/tema_view_model.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
 import 'package:vehiculos/presentation/comun/vista_cargando.dart';
@@ -23,12 +25,14 @@ class MisVehiculos extends StatefulWidget {
     required this.vehiculos,
     required this.cuenta,
     required this.festivos,
+    required this.tema,
   });
 
   final Usuario usuario;
   final VehiculosRepository vehiculos;
   final CuentaRepository cuenta;
   final FestivosRepository festivos;
+  final TemaViewModel tema;
 
   @override
   State<MisVehiculos> createState() => _MisVehiculosState();
@@ -62,6 +66,7 @@ class _MisVehiculosState extends State<MisVehiculos> {
         title: const Text('Mis vehículos'),
         automaticallyImplyLeading: false,
         actions: [
+          BotonTema(tema: widget.tema),
           TextButton(
             onPressed: () {
               Navigator.pop(context);

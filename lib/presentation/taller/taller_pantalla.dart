@@ -7,6 +7,8 @@ import 'package:vehiculos/domain/usecases/calcular_proximo_mantenimiento.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_taller.dart';
 import 'package:vehiculos/domain/usecases/registrar_mantenimiento.dart';
+import 'package:vehiculos/presentation/ajustes/boton_tema.dart';
+import 'package:vehiculos/presentation/ajustes/tema_view_model.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
 import 'package:vehiculos/presentation/comun/colores_de_diseno.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
@@ -25,11 +27,19 @@ import 'package:vehiculos/presentation/taller/taller_view_model.dart';
 /// panel del conductor (CalcularProximoMantenimiento, que usa
 /// CalcularEstadoItem), y permite registrar un mantenimiento hecho (RN-05):
 /// se guarda con el repositorio, así que el conductor lo ve en su app.
+///
+/// En la barra está el botón para cambiar entre tema claro y oscuro.
 class Taller extends StatefulWidget {
   final Usuario mecanico;
   final VehiculosRepository vehiculos;
+  final TemaViewModel tema;
 
-  const Taller({super.key, required this.mecanico, required this.vehiculos});
+  const Taller({
+    super.key,
+    required this.mecanico,
+    required this.vehiculos,
+    required this.tema,
+  });
 
   @override
   State<Taller> createState() => _TallerState();
@@ -265,6 +275,7 @@ class _TallerState extends State<Taller> {
           widget.mecanico.nombre,
           style: TextStyle(color: colores.textoBarra),
         ),
+        actions: [BotonTema(tema: widget.tema, color: colores.textoBarra)],
       ),
       body: ListenableBuilder(
         listenable: _vm,
