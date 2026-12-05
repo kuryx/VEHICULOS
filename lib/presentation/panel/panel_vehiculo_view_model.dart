@@ -2,20 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:vehiculos/domain/entities/documento.dart';
-import 'package:vehiculos/domain/entities/item_mantenimiento.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/usecases/actualizar_kilometraje.dart';
 import 'package:vehiculos/domain/usecases/calcular_dias_para_vencer.dart';
 import 'package:vehiculos/domain/usecases/calcular_estado_item.dart';
+import 'package:vehiculos/domain/usecases/calcular_proximo_mantenimiento.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
-
-/// Un ítem de mantenimiento con su estado calculado.
-typedef ProximoMantenimiento = ({
-  ItemMantenimiento item,
-  ResultadoItem resultado,
-});
 
 class PanelVehiculoViewModel extends ChangeNotifier {
   PanelVehiculoViewModel({
@@ -82,36 +76,13 @@ class PanelVehiculoViewModel extends ChangeNotifier {
 
   int diasPara(Documento documento) => _calcularDias(documento, _reloj());
 
-  /// El ítem más urgente según CalcularEstadoItem, o null si el vehículo no
-  /// tiene ítems. Gana el de peor estado (vencido, después próximo, después
-  /// al día); entre dos del mismo estado, el de fecha estimada más cercana.
+  /// El ítem más urgente según CalcularProximoMantenimiento, o null si el
+  /// vehículo no tiene ítems. El taller usa la misma regla.
   ProximoMantenimiento? get proximoMantenimiento {
-    final hoy = _reloj();
-    ProximoMantenimiento? masUrgente;
-    for (final item in vehiculo.items) {
-      final resultado = _calcularEstado(vehiculo, item, hoy: hoy);
-      if (masUrgente == null ||
-          _esMasUrgente(resultado, masUrgente.resultado)) {
-        masUrgente = (item: item, resultado: resultado);
-      }
-    }
-    return masUrgente;
-  }
-
-  bool _esMasUrgente(ResultadoItem a, ResultadoItem b) {
-    if (a.estado != b.estado) return _gravedad(a.estado) > _gravedad(b.estado);
-    return a.fechaEstimada.isBefore(b.fechaEstimada);
-  }
-
-  int _gravedad(EstadoItem estado) {
-    switch (estado) {
-      case EstadoItem.vencido:
-        return 2;
-      case EstadoItem.proximo:
-        return 1;
-      case EstadoItem.alDia:
-        return 0;
-    }
+    return CalcularProximoMantenimiento(calcularEstado: _calcularEstado)(
+      vehiculo,
+      _reloj(),
+    );
   }
 
   void _recibir(List<Vehiculo> lista) {
