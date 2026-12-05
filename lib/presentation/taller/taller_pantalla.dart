@@ -5,7 +5,7 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/presentation/comun/vista_cargando.dart';
 import 'package:vehiculos/presentation/comun/vista_vacia.dart';
- 
+
 /// Pantalla P-06 — Taller.
 ///
 /// Recibe por constructor el mecánico que inició sesión y el
@@ -18,19 +18,19 @@ import 'package:vehiculos/presentation/comun/vista_vacia.dart';
 class Taller extends StatefulWidget {
   final Usuario mecanico;
   final VehiculosRepository vehiculos;
- 
+
   const Taller({super.key, required this.mecanico, required this.vehiculos});
- 
+
   @override
   State<Taller> createState() => _TallerState();
 }
- 
+
 class _EstadoItem {
   final int kmRestantes;
   final double progreso;
   final String estado; // 'ok' | 'proximo' | 'vencido'
   final DateTime fechaEstimada;
- 
+
   _EstadoItem({
     required this.kmRestantes,
     required this.progreso,
@@ -38,17 +38,17 @@ class _EstadoItem {
     required this.fechaEstimada,
   });
 }
- 
+
 class _TallerState extends State<Taller> {
   static const Color azulPrincipal = Color(0xFF0D4A8F);
   static const Color rojoUrgente = Color(0xFFD32F2F);
- 
+
   String filtro = '';
   String? itemSeleccionado;
   final TextEditingController kmController = TextEditingController();
-  late final Stream<List<Vehiculo>> _atendidos =
-      widget.vehiculos.observarDelTaller(widget.mecanico.id);
- 
+  late final Stream<List<Vehiculo>> _atendidos = widget.vehiculos
+      .observarDelTaller(widget.mecanico.id);
+
   /// Misma fórmula de RN-01/RN-06 usada en la pantalla de Mantenimientos.
   _EstadoItem _calcularEstado(Vehiculo v, ItemMantenimiento item) {
     final int kmConsumidos = v.kmActual - item.ultimoKm;
@@ -61,24 +61,25 @@ class _TallerState extends State<Taller> {
     final DateTime hoy = DateTime.now();
     final bool vencidoPorKm = kmRestantes <= 0;
     final bool vencidoPorFecha = !hoy.isBefore(fechaVenceMeses);
- 
-    final int diasTranscurridos =
-        v.fechaKm.difference(item.ultimaFecha).inDays;
-    final double promedioKmDia =
-        diasTranscurridos > 0 ? kmConsumidos / diasTranscurridos : 0;
+
+    final int diasTranscurridos = v.fechaKm.difference(item.ultimaFecha).inDays;
+    final double promedioKmDia = diasTranscurridos > 0
+        ? kmConsumidos / diasTranscurridos
+        : 0;
     DateTime fechaEstimadaPorKm = fechaVenceMeses;
     if (promedioKmDia > 0 && kmRestantes > 0) {
-      fechaEstimadaPorKm =
-          v.fechaKm.add(Duration(days: (kmRestantes / promedioKmDia).round()));
+      fechaEstimadaPorKm = v.fechaKm.add(
+        Duration(days: (kmRestantes / promedioKmDia).round()),
+      );
     }
     final DateTime fechaEstimada = fechaEstimadaPorKm.isBefore(fechaVenceMeses)
         ? fechaEstimadaPorKm
         : fechaVenceMeses;
- 
+
     double progreso = kmRestantes / item.intervaloKm;
     if (progreso < 0) progreso = 0;
     if (progreso > 1) progreso = 1;
- 
+
     String estado;
     if (vencidoPorKm || vencidoPorFecha) {
       estado = 'vencido';
@@ -87,7 +88,7 @@ class _TallerState extends State<Taller> {
     } else {
       estado = 'ok';
     }
- 
+
     return _EstadoItem(
       kmRestantes: kmRestantes < 0 ? 0 : kmRestantes,
       progreso: progreso,
@@ -95,7 +96,7 @@ class _TallerState extends State<Taller> {
       fechaEstimada: fechaEstimada,
     );
   }
- 
+
   /// El ítem más urgente de un vehículo: primero busca uno vencido, luego
   /// uno próximo; si no hay ninguno, devuelve el de menor porcentaje restante.
   MapEntry<ItemMantenimiento, _EstadoItem> _itemMasUrgente(Vehiculo v) {
@@ -105,7 +106,7 @@ class _TallerState extends State<Taller> {
     calculados.sort((a, b) => a.value.progreso.compareTo(b.value.progreso));
     return calculados.first;
   }
- 
+
   Color _colorEstado(String estado) {
     switch (estado) {
       case 'vencido':
@@ -115,7 +116,7 @@ class _TallerState extends State<Taller> {
         return azulPrincipal;
     }
   }
- 
+
   String _textoPill(String estado) {
     switch (estado) {
       case 'vencido':
@@ -126,11 +127,11 @@ class _TallerState extends State<Taller> {
         return 'Al día';
     }
   }
- 
+
   void _abrirFormulario(Vehiculo vehiculo) {
     itemSeleccionado = null;
     kmController.text = vehiculo.kmActual.toString();
- 
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -155,19 +156,26 @@ class _TallerState extends State<Taller> {
                   Text(
                     '${vehiculo.marca} ${vehiculo.modelo} · ${vehiculo.placa}',
                     style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     decoration: InputDecoration(
                       labelText: 'Ítem de mantenimiento',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     value: itemSeleccionado,
                     items: vehiculo.items
-                        .map((i) => DropdownMenuItem(
-                            value: i.nombre, child: Text(i.nombre)))
+                        .map(
+                          (i) => DropdownMenuItem(
+                            value: i.nombre,
+                            child: Text(i.nombre),
+                          ),
+                        )
                         .toList(),
                     onChanged: (valor) =>
                         setModalState(() => itemSeleccionado = valor),
@@ -179,7 +187,8 @@ class _TallerState extends State<Taller> {
                     decoration: InputDecoration(
                       labelText: 'Kilometraje',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -189,7 +198,8 @@ class _TallerState extends State<Taller> {
                     decoration: InputDecoration(
                       labelText: 'Taller',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -203,8 +213,10 @@ class _TallerState extends State<Taller> {
                       onPressed: itemSeleccionado == null
                           ? null
                           : () => _guardarMantenimiento(vehiculo),
-                      child: const Text('Guardar',
-                          style: TextStyle(color: Colors.white)),
+                      child: const Text(
+                        'Guardar',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ),
                   ),
                 ],
@@ -215,18 +227,19 @@ class _TallerState extends State<Taller> {
       },
     );
   }
- 
+
   /// RN-05: reinicia el contador del ítem seleccionado desde el kilometraje
   /// y la fecha que reporta el mecánico.
   void _guardarMantenimiento(Vehiculo vehiculo) {
-    final int index =
-        vehiculo.items.indexWhere((i) => i.nombre == itemSeleccionado);
+    final int index = vehiculo.items.indexWhere(
+      (i) => i.nombre == itemSeleccionado,
+    );
     if (index == -1) return;
- 
+
     final anterior = vehiculo.items[index];
     final int kmReportado =
         int.tryParse(kmController.text) ?? vehiculo.kmActual;
- 
+
     setState(() {
       vehiculo.items[index] = ItemMantenimiento(
         nombre: anterior.nombre,
@@ -236,13 +249,13 @@ class _TallerState extends State<Taller> {
         ultimaFecha: DateTime.now(),
       );
     });
- 
+
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Mantenimiento registrado')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Mantenimiento registrado')));
   }
- 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -254,8 +267,10 @@ class _TallerState extends State<Taller> {
           icon: const Icon(Icons.arrow_back, color: Colors.black87),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(widget.mecanico.nombre,
-            style: const TextStyle(color: Colors.black87)),
+        title: Text(
+          widget.mecanico.nombre,
+          style: const TextStyle(color: Colors.black87),
+        ),
       ),
       body: StreamBuilder<List<Vehiculo>>(
         stream: _atendidos,
@@ -266,7 +281,9 @@ class _TallerState extends State<Taller> {
             return const VistaVacia('Todavía no tienes vehículos asignados.');
           }
           final List<Vehiculo> filtrados = vehiculosAtendidos
-              .where((v) => v.placa.toLowerCase().contains(filtro.toLowerCase()))
+              .where(
+                (v) => v.placa.toLowerCase().contains(filtro.toLowerCase()),
+              )
               .toList();
 
           return ListView(
@@ -286,22 +303,24 @@ class _TallerState extends State<Taller> {
                 onChanged: (valor) => setState(() => filtro = valor),
               ),
               const SizedBox(height: 16),
-              ...filtrados.map((v) => Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: _tarjetaVehiculo(v),
-                  )),
+              ...filtrados.map(
+                (v) => Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _tarjetaVehiculo(v),
+                ),
+              ),
             ],
           );
         },
       ),
     );
   }
- 
+
   Widget _tarjetaVehiculo(Vehiculo vehiculo) {
     final urgente = _itemMasUrgente(vehiculo);
     final item = urgente.key;
     final est = urgente.value;
- 
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -329,29 +348,38 @@ class _TallerState extends State<Taller> {
                   '${vehiculo.marca} ${vehiculo.modelo} · ${vehiculo.placa}'
                       .toUpperCase(),
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      letterSpacing: 0.5),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: _colorEstado(est.estado),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(_textoPill(est.estado),
-                    style: const TextStyle(color: Colors.white, fontSize: 12)),
+                child: Text(
+                  _textoPill(est.estado),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          Text('Próximo ítem sugerido: ${item.nombre}',
-              style: TextStyle(color: Colors.grey[700])),
+          Text(
+            'Próximo ítem sugerido: ${item.nombre}',
+            style: TextStyle(color: Colors.grey[700]),
+          ),
           const SizedBox(height: 4),
-          Text('Kilometraje actual: ${vehiculo.kmActual} km',
-              style: TextStyle(color: Colors.grey[700])),
+          Text(
+            'Kilometraje actual: ${vehiculo.kmActual} km',
+            style: TextStyle(color: Colors.grey[700]),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -362,8 +390,10 @@ class _TallerState extends State<Taller> {
               ),
               onPressed: () => _abrirFormulario(vehiculo),
               icon: const Icon(Icons.add, color: azulPrincipal),
-              label: const Text('Registrar mantenimiento',
-                  style: TextStyle(color: azulPrincipal)),
+              label: const Text(
+                'Registrar mantenimiento',
+                style: TextStyle(color: azulPrincipal),
+              ),
             ),
           ),
         ],
