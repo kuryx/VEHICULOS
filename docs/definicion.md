@@ -85,7 +85,7 @@ Permitir que el conductor sepa, desde su teléfono y sin depender del taller, qu
 - Registro de uno o varios vehículos por conductor (moto o carro), seleccionando el taller de una lista de usuarios con rol `mecanico` (o taller de ejemplo si aplica el orden de recorte).
 - Persistencia de vehículos en Cloud Firestore y copia local en SQLite (`sqflite`) para consulta sin conexión, con aviso visual y bloqueo de acciones que requieran red explicando por qué.
 - Panel por vehículo con kilometraje actual, próximo mantenimiento calculado, días restantes para cada documento (SOAT, técnico-mecánica e impuesto), tarjeta de pico y placa del día (API REST de festivos de Colombia con timeout, manejo de errores y reintentos) y actualización rápida de kilometraje.
-- Lista de ítems de mantenimiento por vehículo con intervalo en kilómetros y meses, cálculo del vencimiento que llegue primero y marcado como hecho con kilometraje y fecha.
+- Lista de ítems de mantenimiento por vehículo con intervalo en kilómetros y meses, cálculo del vencimiento que llegue primero y marcado como hecho, que usa el kilometraje actual del vehículo y la fecha de hoy.
 - Flujo de taller (P-06) con lista de vehículos atendidos, registro validado de mantenimientos realizados y cierre de sesión.
 - Notificación local en Android cuando un documento vence en 15 días o menos o cuando un mantenimiento queda vencido al actualizar el kilometraje.
 - Preferencia de tema claro u oscuro en `shared_preferences`, sesión en `flutter_secure_storage`, estados de carga/vacío/error en pantallas con datos remotos y arquitectura en tres capas con fuente intercambiable en `main.dart`.
@@ -130,7 +130,7 @@ Permitir que el conductor sepa, desde su teléfono y sin depender del taller, qu
 | RF-05 | La app debe permitir al conductor actualizar el kilometraje de un vehículo. | Conductor | Alta | **Implementado.** Resuelto en P-03 con actualización rápida y recálculo/notificación. |
 | RF-06 | La app debe mostrar la lista de ítems de mantenimiento del vehículo con su intervalo en kilómetros y en meses y cuánto falta para cada uno. | Conductor | Alta | **Implementado.** Resuelto en P-05 con ViewModel. |
 | RF-07 | La app debe calcular el próximo vencimiento de cada ítem por kilómetros y por meses, y mostrar el que llegue primero. | Sistema | Alta | **Implementado.** Implementado como caso de uso en Dart puro (`lib/domain/usecases`) con pruebas unitarias (`flutter test`). |
-| RF-08 | La app debe permitir marcar un mantenimiento como hecho, registrando kilometraje y fecha. | Conductor, Mecánico | Alta | **Modificado.** No hay colección separada de historial; el último kilometraje y la última fecha quedan directamente en el ítem y se guardan vía repositorio. |
+| RF-08 | La app debe permitir marcar un mantenimiento como hecho, registrando kilometraje y fecha. | Conductor, Mecánico | Alta | **Modificado.** No hay colección separada de historial; el último kilometraje y la última fecha quedan directamente en el ítem y se guardan vía repositorio. Además, en Mantenimientos (P-05) la acción «Hecho» no pide el kilometraje ni la fecha: usa el kilometraje actual del vehículo y la fecha de hoy. |
 | RF-09 | La app debe mostrar al mecánico la lista de vehículos que atiende. | Mecánico | Media | **Implementado.** Resuelto en P-06 sobre los vehículos asignados al taller (`tallerUid`). |
 | RF-10 | La app debe permitir al mecánico registrar un mantenimiento realizado sobre un vehículo. | Mecánico | Media | **Implementado.** Resuelto en P-06 con validación y guardado con el repositorio de vehículos. |
 | RF-11 | La app debe indicar si el vehículo tiene pico y placa el día de hoy, según su placa y su ciudad. | Conductor | Media | **Modificado.** Usa API REST de festivos de Colombia (Nager.Date) con timeout, manejo de errores y reintentos, aplicando la rotación vigente de Medellín y excluyendo festivos. |
@@ -155,7 +155,7 @@ Permitir que el conductor sepa, desde su teléfono y sin depender del taller, qu
 - **RN-02.** Los intervalos salen del plan de mantenimiento del modelo. *(El ajuste por el conductor queda recortado en `RF-13`.)*
 - **RN-03.** El SOAT, la revisión técnico-mecánica y el impuesto vencen solo por fecha, una vez al año.
 - **RN-04.** El pico y placa depende de la ciudad, del tipo de vehículo, del dígito de la placa y de si el día es festivo (vía API de festivos). En Medellín rige de lunes a viernes (excepto festivos) de 5:00 a. m. a 8:00 p. m., para carros por el último dígito de la placa y para motos por el primer número, con la rotación vigente de la Secretaría de Movilidad de Medellín. Solo se aplica la regla de Medellín.
-- **RN-05.** Al registrar un mantenimiento como hecho, desde Mantenimientos (P-05) o desde Taller (P-06), el ítem actualiza `ultimo_km` y `ultima_fecha` y vuelve a contar desde ese registro.
+- **RN-05.** Al registrar un mantenimiento como hecho, desde Mantenimientos (P-05) o desde Taller (P-06), el ítem actualiza `ultimo_km` y `ultima_fecha` y vuelve a contar desde ese registro. Desde Mantenimientos no se piden datos: se usan el kilometraje actual del vehículo y la fecha de hoy. Desde Taller se usa el kilometraje que reporta el mecánico.
 - **RN-06.** La fecha estimada de un vencimiento por kilómetros se calcula con el promedio de kilómetros por día del vehículo, obtenido de las actualizaciones de kilometraje del conductor. Mientras no haya al menos dos actualizaciones, se muestra solo el vencimiento por meses.
 - **RN-07.** Un vehículo pertenece a un conductor (`duenoUid`) y puede tener un taller asignado (`tallerUid`). Un conductor puede tener varios vehículos.
 - **RN-08.** Un mantenimiento registrado por el taller tiene prioridad sobre uno marcado por el conductor para el mismo ítem *(sujeto al orden de recorte si el tiempo de entrega lo exige)*.
@@ -203,7 +203,7 @@ Las imágenes están en `docs/mockup/`, una por pantalla, con el mismo identific
 - **P-02. Mis vehículos:** tarjetas por vehículo con placa, marca, modelo y alerta más próxima. Incluye estados de carga, vacío y error, aviso sin conexión, botón «+» y opciones de sesión y tema.
 - **P-03. Panel del vehículo:** kilometraje actual con actualización en dos toques, próximo mantenimiento, días restantes de cada documento, tarjeta de pico y placa (`TarjetaPicoYPlaca`) y botón «Ver mantenimientos».
 - **P-04. Registrar vehículo:** formulario con `Form` y `validator` para tipo (moto o carro), marca, modelo, año, placa, ciudad, kilometraje actual y selector de taller (`Dropdown Menu` con usuarios de rol `mecanico`), además del botón «Guardar».
-- **P-05. Mantenimientos:** encabezado del vehículo y lista de ítems con intervalos y cuánto falta por kilómetros y meses. Incluye la acción «Hecho», que solicita kilometraje y fecha.
+- **P-05. Mantenimientos:** encabezado del vehículo y lista de ítems con intervalos y cuánto falta por kilómetros y meses. Incluye la acción «Hecho», que no pide datos: reinicia el contador del ítem con el kilometraje actual del vehículo y la fecha de hoy.
 - **P-06. Taller:** lista de vehículos del taller y formulario validado para registrar un mantenimiento realizado (ítem, kilometraje y fecha), además del botón para cerrar sesión.
 
 ## 13. Historias de usuario, casos de uso, restricciones y supuestos
@@ -230,7 +230,7 @@ Las imágenes están en `docs/mockup/`, una por pantalla, con el mismo identific
 
 - **Actor:** mecánico o conductor desde P-05.
 - **Precondición:** tiene sesión iniciada y el vehículo existe.
-- **Flujo:** selecciona el vehículo y el ítem, ingresa kilometraje y fecha y registra el mantenimiento. Se actualizan `ultimo_km` y `ultima_fecha` del ítem y se guarda mediante el repositorio (RN-05).
+- **Flujo:** el mecánico selecciona el vehículo y el ítem, ingresa kilometraje y fecha y registra el mantenimiento. El conductor, desde P-05, toca «Hecho» en el ítem y no escribe nada: se usan el kilometraje actual del vehículo y la fecha de hoy. En ambos casos se actualizan `ultimo_km` y `ultima_fecha` del ítem y se guarda mediante el repositorio (RN-05).
 - **Excepción:** los datos inválidos o la falta de conexión en operaciones que requieren red muestran un error o un bloqueo con su explicación.
 
 **Caso de uso 3: ver el próximo vencimiento y el pico y placa**
@@ -292,9 +292,11 @@ Las imágenes están en `docs/mockup/`, una por pantalla, con el mismo identific
 
 | Integrante | Carpetas y responsabilidades | Ramas y pull requests |
 |---|---|---|
-| **Anderson Sánchez** | `lib/main.dart`, `pubspec.yaml`, `android/`, `.gitignore`, `.env.example`, plantilla de PR, `lib/domain/entities`, `lib/domain/repositories`, `lib/presentation/comun`, `lib/data/memoria`, `lib/data/sqlite`, `lib/data/notificaciones`, `lib/presentation/vehiculos` (P-02), `lib/presentation/panel` (P-03), `lib/data/firestore/firestore_vehiculos_repository.dart`, `docs/presentacion` y etiqueta `v1.0-entrega`. | `feature/base-capas` (A0), `feature/vehiculos-sqlite` (A1), `feature/vehiculos-nube` (A2), `feature/panel-vehiculo` (A3), `feature/notificaciones` (A4), `docs/presentacion-entrega-final` (A5). |
+| **Anderson Sánchez** | `lib/main.dart`, `pubspec.yaml`, `android/`, `.gitignore`, `.env.example`, plantilla de PR, `lib/domain/entities`, `lib/domain/repositories`, `lib/presentation/comun`, `lib/data/memoria`, `lib/data/sqlite`, `lib/data/notificaciones`, `lib/presentation/vehiculos` (P-02), `lib/presentation/panel` (P-03), `lib/data/firestore/firestore_vehiculos_repository.dart`, `lib/presentation/mantenimientos` (P-05), `lib/presentation/taller` (P-06), `lib/presentation/pico_y_placa` (`TarjetaPicoYPlaca`), `lib/data/api` (festivos y pico y placa), `docs/presentacion` y etiqueta `v1.0-entrega`. | `feature/base-capas` (A0), `feature/vehiculos-sqlite` (A1), `feature/vehiculos-nube` (A2), `feature/panel-vehiculo` (A3), `feature/notificaciones` (A4), `docs/presentacion-entrega-final` (A5), `feature/mantenimientos-taller-pico-y-placa` (D2, D3 y D4). |
 | **Juan Pablo Bustos** | `lib/presentation/cuenta` (P-01 y registro), `lib/presentation/registro_vehiculo` (P-04), `lib/presentation/ajustes`, `lib/data/firestore/firebase_cuenta_repository.dart`, `lib/data/local`, `firestore.rules`, `README.md` y capturas en Android. | `feature/cuenta-firebase` (J1), `feature/roles` (J2), `feature/registrar-vehiculo` (J3), `feature/reglas-firestore` (J4), `feature/sesion-y-tema` (J5), `docs/readme-final` (J6). |
-| **David Muñoz** | Cálculos en Dart puro (`lib/domain/usecases`) con pruebas (`test/`), `lib/data/api` (festivos y pico y placa), `lib/presentation/mantenimientos` (P-05), `lib/presentation/taller` (P-06), `lib/presentation/pico_y_placa` (`TarjetaPicoYPlaca`) y `docs/definicion.md`. | `feature/reglas-negocio` (D1), `feature/mantenimientos` (D2), `feature/taller` (D3), `feature/pico-y-placa-api` (D4), `docs/definicion-final` (D5). |
+| **David Muñoz** | Cálculos en Dart puro con pruebas: `CalcularEstadoItem`, `ConsultarPicoYPlaca` y la rotación de pico y placa de Medellín (`lib/domain/usecases`, `test/`), y `docs/definicion.md`. | `feature/reglas-negocio` (D1), `docs/definicion-final` (D5). |
+
+Las tareas D2 (Mantenimientos), D3 (Taller) y D4 (API de festivos y tarjeta de pico y placa) se asignaron inicialmente a David Muñoz, pero quedaron a nombre de Anderson Sánchez y se desarrollaron juntas en la rama `feature/mantenimientos-taller-pico-y-placa`. Por eso aparecen en su fila y no en la de David.
 
 Ningún integrante fusiona su propio pull request. Cada PR es revisado, aprobado y fusionado por el revisor asignado en GitHub sobre la rama `main` protegida.
 
@@ -311,6 +313,7 @@ Ningún integrante fusiona su propio pull request. Cada PR es revisado, aprobado
 | 25/09/2026 | Navegación: `main.dart` arranca en P-01 y el login lleva a P-02 o P-06 según el rol. | Juan Pablo Bustos |
 | 26/09/2026 | Navegación de P-02 a P-03 y P-04, y de P-03 a P-05. Cierre de sesión con `pop`. | Anderson Sánchez |
 | 04/12/2026 | Actualización a la versión final de 16 secciones: trazabilidad de RF/RNF (implementado, modificado o recortado), Clean Architecture, Firebase Auth/Firestore, SQLite, almacenamiento seguro y preferencias, API de festivos para pico y placa, notificaciones locales, almacenamiento en nube y local, y aportes por integrante y pull requests. | David Muñoz |
+| 05/12/2026 | Ajuste de la sección 16: D2, D3 y D4 quedaron a nombre de Anderson Sánchez. Ajuste de «Hecho» en Mantenimientos (P-05), que usa el kilometraje actual y la fecha de hoy en lugar de pedirlos (RF-08, RN-05, sección 12 y caso de uso 2). | David Muñoz |
 
 ## Referencias
 
