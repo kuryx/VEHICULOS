@@ -1,12 +1,58 @@
 rules_version = '2';
 
-// Regla TEMPORAL: solo quien tenga sesión iniciada puede leer y escribir.
-// Juan Pablo la reemplaza por reglas cerradas por rol (conductor y mecánico).
-// No se publica desde aquí: se pega en la consola de Firebase, pestaña Reglas.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{documento=**} {
-      allow read, write: if request.auth != null;
+
+    // ¿La cuenta con sesión tiene rol de mecánico? Se lee de usuarios/{uid}.
+    function esMecanico() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'mecanico';
+    }
+
+    match /usuarios/{uid} {
+      // Cada quien lee su propio documento. Las cuentas de mecánico también
+      // se pueden leer, para elegir taller en la lista.
+      allow read: if request.auth != null
+                  && (request.auth.uid == uid || resource.data.rol == 'mecanico');
+
+      // Al registrarse, el rol siempre es conductor y solo esos tres campos.
+      allow create: if request.auth != null
+                    && request.auth.uid == uid
+                    && request.resource.data.rol == 'conductor'
+                    && request.resource.data.keys().hasOnly(['nombre', 'correo', 'rol']);
+
+      // El usuario puede cambiar sus datos, pero nunca su rol.
+      allow update: if request.auth != null
+                    && request.auth.uid == uid
+                    && request.resource.data.rol == resource.data.rol;
+
+      allow delete: if false;
+    }
+
+    match /vehiculos/{placa} {
+      // Lo lee su dueño o el taller asignado.
+      allow read: if request.auth != null
+                  && (resource.data.duenoUid == request.auth.uid
+                      || resource.data.tallerUid == request.auth.uid);
+
+      // Solo se puede crear un vehículo a nombre propio.
+      allow create: if request.auth != null
+                    && request.resource.data.duenoUid == request.auth.uid;
+
+      allow update: if request.auth != null
+                    && (
+                      // El dueño cambia lo que quiera, pero sigue siendo el dueño.
+                      (resource.data.duenoUid == request.auth.uid
+                        && request.resource.data.duenoUid == request.auth.uid)
+                      ||
+                      // El mecánico del taller solo toca estos tres campos.
+                      (esMecanico()
+                        && resource.data.tallerUid == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['items', 'kmActual', 'fechaKm']))
+                    );
+
+      allow delete: if request.auth != null
+                    && resource.data.duenoUid == request.auth.uid;
     }
   }
 }
