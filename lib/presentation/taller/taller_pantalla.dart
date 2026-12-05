@@ -8,6 +8,7 @@ import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_taller.dart';
 import 'package:vehiculos/domain/usecases/registrar_mantenimiento.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
+import 'package:vehiculos/presentation/comun/colores_de_diseno.dart';
 import 'package:vehiculos/presentation/comun/estado_carga.dart';
 import 'package:vehiculos/presentation/comun/vista_cargando.dart';
 import 'package:vehiculos/presentation/comun/vista_error.dart';
@@ -95,7 +96,7 @@ class _TallerState extends State<Taller> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: ColoresDeDiseno.de(context).tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -208,7 +209,9 @@ class _TallerState extends State<Taller> {
                           child: Text(
                             motivoSinConexion,
                             style: TextStyle(
-                              color: Colors.grey[600],
+                              color: ColoresDeDiseno.de(
+                                context,
+                              ).textoSecundario,
                               fontSize: 12,
                             ),
                           ),
@@ -248,18 +251,19 @@ class _TallerState extends State<Taller> {
 
   @override
   Widget build(BuildContext context) {
+    final colores = ColoresDeDiseno.de(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
+      backgroundColor: colores.fondo,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colores.tarjeta,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: Icon(Icons.arrow_back, color: colores.textoBarra),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           widget.mecanico.nombre,
-          style: const TextStyle(color: Colors.black87),
+          style: TextStyle(color: colores.textoBarra),
         ),
       ),
       body: ListenableBuilder(
@@ -289,6 +293,7 @@ class _TallerState extends State<Taller> {
       case EstadoCarga.listo:
         break;
     }
+    final colores = ColoresDeDiseno.de(context);
     final List<Vehiculo> filtrados = _vm.vehiculos
         .where((v) => v.placa.toLowerCase().contains(filtro.toLowerCase()))
         .toList();
@@ -301,10 +306,10 @@ class _TallerState extends State<Taller> {
             hintText: 'Buscar por placa',
             prefixIcon: const Icon(Icons.search),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: colores.tarjeta,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[300]!),
+              borderSide: BorderSide(color: colores.borde),
             ),
           ),
           onChanged: (valor) => setState(() => filtro = valor),
@@ -324,14 +329,15 @@ class _TallerState extends State<Taller> {
     final urgente = _vm.proximoDe(vehiculo);
     final estado = urgente?.resultado.estado ?? EstadoItem.alDia;
     final habilitado = urgente != null && !_vm.sinConexion && !_vm.guardando;
-    final colorBoton = habilitado ? azulPrincipal : Colors.grey;
+    final colores = ColoresDeDiseno.de(context);
+    final colorBoton = habilitado ? colores.azul : Colors.grey;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colores.tarjeta,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: colores.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,12 +386,12 @@ class _TallerState extends State<Taller> {
             urgente == null
                 ? 'Sin ítems de mantenimiento'
                 : 'Próximo ítem sugerido: ${urgente.item.nombre}',
-            style: TextStyle(color: Colors.grey[700]),
+            style: TextStyle(color: colores.textoDetalle),
           ),
           const SizedBox(height: 4),
           Text(
             'Kilometraje actual: ${vehiculo.kmActual} km',
-            style: TextStyle(color: Colors.grey[700]),
+            style: TextStyle(color: colores.textoDetalle),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -393,7 +399,7 @@ class _TallerState extends State<Taller> {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                side: BorderSide(color: Colors.grey[300]!),
+                side: BorderSide(color: colores.borde),
               ),
               onPressed: habilitado ? () => _abrirFormulario(vehiculo) : null,
               icon: Icon(Icons.add, color: colorBoton),
@@ -408,7 +414,7 @@ class _TallerState extends State<Taller> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 motivoSinConexion,
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                style: TextStyle(color: colores.textoSecundario, fontSize: 12),
               ),
             ),
         ],
