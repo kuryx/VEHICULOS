@@ -13,11 +13,15 @@ class TarjetaPicoYPlaca extends StatefulWidget {
     required this.festivos,
     required this.placa,
     required this.tipo,
+    this.reloj = DateTime.now,
   });
 
   final FestivosRepository festivos;
   final String placa;
   final String tipo;
+
+  /// De dónde sale "hoy". La app usa DateTime.now; las pruebas, una fecha fija.
+  final DateTime Function() reloj;
 
   @override
   State<TarjetaPicoYPlaca> createState() => _TarjetaPicoYPlacaState();
@@ -35,7 +39,7 @@ class _TarjetaPicoYPlacaState extends State<TarjetaPicoYPlaca> {
       placa: widget.placa,
       tipo: widget.tipo,
       horario: reglaVigente.horario,
-      reloj: DateTime.now,
+      reloj: widget.reloj,
     );
   }
 
