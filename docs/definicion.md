@@ -4,7 +4,7 @@
 |---|---|
 | Integrantes | David Muñoz Betancur, Juan Pablo Bustos Sepúlveda, Anderson Fabián Sánchez Benítez |
 | Curso y grupo | Programación Móvil (IF2004), grupo 602 |
-| Versión | 1.0, 24 de septiembre de 2026 |
+| Versión | 2.0 (Entrega final), 4 de diciembre de 2026 |
 
 ## Tabla de contenido
 
@@ -22,6 +22,8 @@
 12. [Mockup](#12-mockup)
 13. [Historias de usuario, casos de uso, restricciones y supuestos](#13-historias-de-usuario-casos-de-uso-restricciones-y-supuestos)
 14. [Arquitectura técnica y navegación implementada](#14-arquitectura-técnica-y-navegación-implementada)
+15. [Almacenamiento: nube y local](#15-almacenamiento-nube-y-local)
+16. [Aportes por integrante y pull requests](#16-aportes-por-integrante-y-pull-requests)
 - [Historial de cambios](#historial-de-cambios)
 - [Referencias](#referencias)
 - [Declaración de uso de inteligencia artificial](#declaración-de-uso-de-inteligencia-artificial)
@@ -32,7 +34,7 @@ VEHICULOS es una app móvil para que el dueño de una moto o un carro sepa qué 
 
 La app entiende que un mantenimiento vence por kilómetros **o** por tiempo, lo que llegue primero, como lo indican los fabricantes. Por eso funciona igual para una moto que se usa todos los días y para una secundaria que recorre pocos kilómetros al mes.
 
-Un segundo rol, el mecánico o taller, registra los mantenimientos que realiza. Así el contador de cada ítem se reinicia con el kilometraje real del cambio y no con lo que el conductor recuerda.
+Un segundo rol, el mecánico o taller, registra los mantenimientos que realiza. Así el contador de cada ítem se reinicia con el kilometraje real del cambio y no con lo que el conductor recuerda. En la entrega final, el sistema incorpora sincronización en Cloud Firestore, copia local en SQLite para uso sin conexión, consulta de festivos mediante API REST para el pico y placa y notificaciones locales ante eventos de vencimiento.
 
 ## 2. Problema
 
@@ -55,7 +57,7 @@ Permitir que el conductor sepa, desde su teléfono y sin depender del taller, qu
 
 ### 3.2 Objetivos específicos
 
-- Que ningún documento ni mantenimiento venza por olvido: cada uno tiene una fecha estimada visible en el panel del vehículo con al menos 15 días de anticipación.
+- Que ningún documento ni mantenimiento venza por olvido: cada uno tiene una fecha estimada visible en el panel del vehículo con al menos 15 días de anticipación, además de notificación local al cumplirse el evento.
 - Que registrar un vehículo tome menos de dos minutos y máximo seis toques después del inicio de sesión.
 - Que actualizar el kilometraje tome máximo dos toques desde el panel del vehículo.
 - Que el conductor vea si hoy tiene pico y placa al abrir el panel, sin buscarlo en ninguna otra parte.
@@ -65,270 +67,236 @@ Permitir que el conductor sepa, desde su teléfono y sin depender del taller, qu
 
 | Actor o stakeholder | Tipo | Qué hace o qué interés tiene |
 |---|---|---|
-| Conductor | Rol (usa la app) | Registra sus vehículos, actualiza el kilometraje, ve el panel de cada uno y marca un mantenimiento como hecho. |
-| Mecánico o taller | Rol (usa la app) | Ve los vehículos que atiende y registra un mantenimiento realizado con tipo, kilometraje y fecha. Eso reinicia el contador de ese ítem. |
-| Secretaría de Movilidad | Stakeholder | Define el pico y placa y cobra el impuesto. No usa la app. |
+| Conductor | Rol (usa la app) | Se registra e inicia sesión, registra sus vehículos eligiendo taller, actualiza el kilometraje, ve el panel de cada uno y marca un mantenimiento como hecho. |
+| Mecánico o taller | Rol (usa la app) | Ve los vehículos que atiende (`tallerUid`) y registra un mantenimiento realizado con tipo, kilometraje y fecha. Eso reinicia el contador de ese ítem (`ultimo_km` y `ultima_fecha`). |
+| Secretaría de Movilidad | Stakeholder | Define el pico y placa y su rotación semestral en Medellín y cobra el impuesto. No usa la app. |
 | Aseguradoras | Stakeholder | Expiden el SOAT, cuya fecha de vencimiento se registra en la app. No usan la app. |
 | Fabricantes | Stakeholder | Publican el plan de mantenimiento de cada modelo, de donde salen los intervalos. No usan la app. |
 
-**Por qué dos roles.** El conductor sabe cuándo actualiza el kilometraje, pero en la práctica es el taller quien sabe con exactitud a qué kilómetro se hizo un cambio. Separar el rol de mecánico evita que ese dato dependa de que el conductor lo transcriba bien, y le da a la app un segundo flujo con permisos distintos.
+**Por qué dos roles.** El conductor sabe cuándo actualiza el kilometraje, pero en la práctica es el taller quien sabe con exactitud a qué kilómetro se hizo un cambio. Separar el rol de mecánico evita que ese dato dependa de que el conductor lo transcriba bien, y le da a la app un segundo flujo con permisos distintos respaldados por reglas en Firestore.
 
-**Login.** Correo y contraseña. El rol viene con la cuenta: una cuenta de conductor entra a Mis vehículos y una cuenta de mecánico entra al Taller. La sesión se mantiene abierta hasta que el usuario la cierra. En esta versión las cuentas son fijas en el código; no hay registro de usuarios.
+**Login y registro.** Autenticación con Firebase Authentication mediante correo y contraseña. Al registrarse, se crea `usuarios/{uid}` siempre con rol `conductor`. Las cuentas de taller/mecánico se registran y luego se les cambia el rol a `mecanico` en la consola de Firebase. El identificador de sesión se guarda en almacenamiento seguro (`flutter_secure_storage`) y se borra al cerrar sesión.
 
 ## 5. Alcance
 
 ### 5.1 Incluye
 
-- Inicio de sesión con dos roles: conductor y mecánico.
-- Registro de uno o varios vehículos por conductor, de tipo moto o carro.
-- Panel por vehículo con kilometraje actual, próximo mantenimiento, vencimiento de SOAT, técnico-mecánica e impuesto, y pico y placa del día.
-- Lista de ítems de mantenimiento por vehículo, con intervalo en kilómetros y en meses y cuánto falta para cada uno.
-- Actualización del kilometraje por el conductor.
-- Registro de mantenimientos realizados por el taller.
-- Datos guardados en el teléfono: la información se conserva entre una apertura y la siguiente.
+- Registro de cuenta e inicio/cierre de sesión con Firebase Authentication, roles (`conductor` y `mecanico`) y limpieza de pila de navegación al cerrar sesión.
+- Registro de uno o varios vehículos por conductor (moto o carro), seleccionando el taller de una lista de usuarios con rol `mecanico` (o taller de ejemplo si aplica el orden de recorte).
+- Persistencia de vehículos en Cloud Firestore y copia local en SQLite (`sqflite`) para consulta sin conexión, con aviso visual y bloqueo de acciones que requieran red explicando por qué.
+- Panel por vehículo con kilometraje actual, próximo mantenimiento calculado, días restantes para cada documento (SOAT, técnico-mecánica e impuesto), tarjeta de pico y placa del día (API REST de festivos de Colombia con timeout, manejo de errores y reintentos) y actualización rápida de kilometraje.
+- Lista de ítems de mantenimiento por vehículo con intervalo en kilómetros y meses, cálculo del vencimiento que llegue primero y marcado como hecho con kilometraje y fecha.
+- Flujo de taller (P-06) con lista de vehículos atendidos, registro validado de mantenimientos realizados y cierre de sesión.
+- Notificación local en Android cuando un documento vence en 15 días o menos o cuando un mantenimiento queda vencido al actualizar el kilometraje.
+- Preferencia de tema claro u oscuro en `shared_preferences`, sesión en `flutter_secure_storage`, estados de carga/vacío/error en pantallas con datos remotos y arquitectura en tres capas con fuente intercambiable en `main.dart`.
 
 ### 5.2 No incluye
 
-- Notificaciones push. En esta versión "avisar" significa mostrarlo en el panel al abrir la app.
+- Notificaciones push remotas.
 - Chatbot, sugerencias de repuestos y comparación de componentes.
 - Consulta automática de planes de mantenimiento a una API de fabricantes: los planes se cargan como datos fijos por modelo.
 - Nivel de gasolina, estado de la batería, presión de llantas o cualquier dato que requiera sensores del vehículo.
 - Registro de gastos, compras o pagos dentro de la app.
-- Registro de nuevas cuentas de usuario y recuperación de contraseña.
-- Versión para iOS y versión web.
+- Ajuste de intervalos de ítems de mantenimiento por el conductor (`RF-13`, recortado en la entrega final).
+- Colección separada de historial de mantenimientos: el último kilometraje y la última fecha quedan directamente en el ítem.
+- Versión para iOS y versión web (`sqflite` no corre en Chrome).
 - Pico y placa de ciudades distintas de Medellín.
 
 ## 6. Funcionalidades
 
 **Conductor**
 
-- Iniciar y cerrar sesión.
-- Ver la lista de sus vehículos con la alerta más próxima de cada uno.
-- Registrar un vehículo con tipo, marca, modelo, año, placa, ciudad y kilometraje actual.
-- Ver el panel de un vehículo: kilometraje, próximo mantenimiento, documentos y pico y placa de hoy.
-- Actualizar el kilometraje de un vehículo.
-- Ver la lista de mantenimientos del vehículo y cuánto falta para cada uno.
-- Marcar un mantenimiento como hecho.
+- Registrarse, iniciar y cerrar sesión, y cambiar el tema claro/oscuro.
+- Ver la lista de sus vehículos con la alerta más próxima de cada uno (en nube y sin conexión).
+- Registrar un vehículo con tipo, marca, modelo, año, placa, ciudad, kilometraje actual y taller.
+- Ver el panel de un vehículo: kilometraje, próximo mantenimiento, días restantes de documentos, pico y placa de hoy y actualización de kilometraje.
+- Ver la lista de mantenimientos del vehículo, su intervalo y cuánto falta para cada uno, y marcar un mantenimiento como hecho.
+- Recibir notificación local en Android ante documento por vencer (<= 15 días) o mantenimiento vencido al actualizar el kilometraje.
 
 **Mecánico**
 
 - Iniciar y cerrar sesión.
 - Ver la lista de vehículos que atiende.
-- Registrar un mantenimiento realizado: vehículo, tipo, kilometraje y fecha.
+- Registrar un mantenimiento realizado (vehículo, ítem, kilometraje y fecha).
 
 ## 7. Requerimientos funcionales
 
-| ID | Requerimiento | Rol | Prioridad |
-|---|---|---|---|
-| RF-01 | La app debe permitir iniciar sesión con correo y contraseña y llevar al usuario a la pantalla de su rol. | Todos | Alta |
-| RF-02 | La app debe permitir al conductor registrar un vehículo con tipo, marca, modelo, año, placa, ciudad y kilometraje actual. | Conductor | Alta |
-| RF-03 | La app debe mostrar al conductor la lista de sus vehículos, cada uno con la alerta más próxima. | Conductor | Alta |
-| RF-04 | La app debe mostrar, para el vehículo tocado en la lista, un panel con kilometraje actual, próximo mantenimiento, vencimiento de SOAT, técnico-mecánica e impuesto, y pico y placa de hoy. | Conductor | Alta |
-| RF-05 | La app debe permitir al conductor actualizar el kilometraje de un vehículo. | Conductor | Alta |
-| RF-06 | La app debe mostrar la lista de ítems de mantenimiento del vehículo con su intervalo en kilómetros y en meses y cuánto falta para cada uno. | Conductor | Alta |
-| RF-07 | La app debe calcular el próximo vencimiento de cada ítem por kilómetros y por meses, y mostrar el que llegue primero. | Sistema | Alta |
-| RF-08 | La app debe permitir marcar un mantenimiento como hecho, registrando kilometraje y fecha. | Conductor, Mecánico | Alta |
-| RF-09 | La app debe mostrar al mecánico la lista de vehículos que atiende. | Mecánico | Media |
-| RF-10 | La app debe permitir al mecánico registrar un mantenimiento realizado sobre un vehículo. | Mecánico | Media |
-| RF-11 | La app debe indicar si el vehículo tiene pico y placa el día de hoy, según su placa y su ciudad. | Conductor | Media |
-| RF-12 | La app debe conservar vehículos, ítems, documentos y mantenimientos entre una apertura y la siguiente. | Sistema | Alta |
-| RF-13 | La app debe permitir al conductor ajustar el intervalo de un ítem de mantenimiento para su vehículo. | Conductor | Baja |
+| ID | Requerimiento | Rol | Prioridad | Estado y justificación en entrega final |
+|---|---|---|---|---|
+| RF-01 | La app debe permitir iniciar sesión y registrar cuenta con correo y contraseña y llevar al usuario a la pantalla de su rol. | Todos | Alta | **Modificado.** Se pasa de cuentas fijas en código a Firebase Authentication con registro de cuenta y errores traducidos. |
+| RF-02 | La app debe permitir al conductor registrar un vehículo con tipo, marca, modelo, año, placa, ciudad y kilometraje actual (y elegir taller). | Conductor | Alta | **Modificado.** Se añade validación con `Form`/`validator`, selección de taller desde usuarios `mecanico` (con recorte posible a taller de ejemplo) y guardado vía repositorio. |
+| RF-03 | La app debe mostrar al conductor la lista de sus vehículos, cada uno con la alerta más próxima. | Conductor | Alta | **Implementado.** Resuelto en P-02 con ViewModel, estados de carga/vacío/error y respaldo en SQLite. |
+| RF-04 | La app debe mostrar, para el vehículo tocado en la lista, un panel con kilometraje actual, próximo mantenimiento, vencimiento de SOAT, técnico-mecánica e impuesto, y pico y placa de hoy. | Conductor | Alta | **Implementado.** Resuelto en P-03 con cálculo de mantenimiento, días para cada documento y `TarjetaPicoYPlaca`. |
+| RF-05 | La app debe permitir al conductor actualizar el kilometraje de un vehículo. | Conductor | Alta | **Implementado.** Resuelto en P-03 con actualización rápida y recálculo/notificación. |
+| RF-06 | La app debe mostrar la lista de ítems de mantenimiento del vehículo con su intervalo en kilómetros y en meses y cuánto falta para cada uno. | Conductor | Alta | **Implementado.** Resuelto en P-05 con ViewModel. |
+| RF-07 | La app debe calcular el próximo vencimiento de cada ítem por kilómetros y por meses, y mostrar el que llegue primero. | Sistema | Alta | **Implementado.** Implementado como caso de uso en Dart puro (`lib/domain/usecases`) con pruebas unitarias (`flutter test`). |
+| RF-08 | La app debe permitir marcar un mantenimiento como hecho, registrando kilometraje y fecha. | Conductor, Mecánico | Alta | **Modificado.** No hay colección separada de historial; el último kilometraje y la última fecha quedan directamente en el ítem y se guardan vía repositorio. |
+| RF-09 | La app debe mostrar al mecánico la lista de vehículos que atiende. | Mecánico | Media | **Implementado.** Resuelto en P-06 sobre los vehículos asignados al taller (`tallerUid`). |
+| RF-10 | La app debe permitir al mecánico registrar un mantenimiento realizado sobre un vehículo. | Mecánico | Media | **Implementado.** Resuelto en P-06 con validación y guardado con el repositorio de vehículos. |
+| RF-11 | La app debe indicar si el vehículo tiene pico y placa el día de hoy, según su placa y su ciudad. | Conductor | Media | **Modificado.** Usa API REST de festivos de Colombia (Nager.Date) con timeout, manejo de errores y reintentos, aplicando la rotación vigente de Medellín y excluyendo festivos. |
+| RF-12 | La app debe conservar vehículos, ítems, documentos y mantenimientos entre una apertura y la siguiente. | Sistema | Alta | **Modificado.** Los datos viven en Cloud Firestore sincronizados con copia local en SQLite para consulta sin conexión. |
+| RF-13 | La app debe permitir al conductor ajustar el intervalo de un ítem de mantenimiento para su vehículo. | Conductor | Baja | **Recortado.** Recortado por prioridad y cronograma de la entrega final. |
 
 ## 8. Requerimientos no funcionales
 
-| ID | Categoría | Requerimiento |
-|---|---|---|
-| RNF-01 | Sin conexión | Toda la información se guarda en el teléfono. El panel, la lista de vehículos y los mantenimientos se ven completos sin conexión a internet. |
-| RNF-02 | Rendimiento | La app abre y muestra la lista de vehículos en menos de 3 segundos en un teléfono de gama media. |
-| RNF-03 | Usabilidad | Todo elemento táctil mide como mínimo 48 por 48 píxeles lógicos, y la alerta más próxima de cada vehículo se lee sin abrir el panel. |
-| RNF-04 | Usabilidad | Actualizar el kilometraje toma máximo dos toques desde el panel del vehículo. |
-| RNF-05 | Compatibilidad | Funciona desde Android 8.0 (API 26), en pantallas de 5 a 6,7 pulgadas, en orientación vertical. |
-| RNF-06 | Seguridad | La contraseña nunca se guarda en el teléfono en texto plano. |
-| RNF-07 | Consumo de datos | La app no usa la red en esta versión; no consume datos móviles. |
+| ID | Categoría | Requerimiento | Estado y justificación en entrega final |
+|---|---|---|---|
+| RNF-01 | Sin conexión | Muestra lo último guardado en SQLite sin conexión con un aviso y bloquea lo que necesita red explicando por qué. | **Modificado.** Se incorpora aviso sin conexión y bloqueo explícito con explicación en acciones dependientes de red, junto con sincronización en Firestore. |
+| RNF-02 | Rendimiento | La app abre y muestra la lista de vehículos en menos de 3 segundos en un teléfono de gama media. | **Implementado.** Se mantiene el objetivo de rendimiento y se agregan estados de carga, vacío y error en pantallas con datos remotos. |
+| RNF-03 | Usabilidad | Todo elemento táctil mide como mínimo 48 por 48 píxeles lógicos, y la alerta más próxima de cada vehículo se lee sin abrir el panel. | **Implementado.** Se mantiene en P-02 y en las pantallas de la app. |
+| RNF-04 | Usabilidad | Actualizar el kilometraje toma máximo dos toques desde el panel del vehículo. | **Implementado.** Se mantiene desde P-03. |
+| RNF-05 | Compatibilidad | Funciona desde Android 8.0 (API 26), en pantallas de 5 a 6,7 pulgadas, en orientación vertical. | **Implementado.** Se prueba en Android (emulador o teléfono). |
+| RNF-06 | Seguridad | Ninguna clave en el repositorio; la sesión va en almacenamiento seguro (`flutter_secure_storage`) y Firestore tiene reglas cerradas por rol. | **Modificado.** Se refuerza con exclusión de archivos sensibles de Firebase, almacenamiento seguro de sesión y reglas por rol en Firestore. |
+| RNF-07 | Consumo de datos | Uso controlado de red para Firebase Auth/Firestore y API de festivos, con respaldo local sin conexión. | **Modificado.** Se deja atrás la prohibición anterior de no usar red, ya que ahora es necesaria para la nube y la API de festivos. |
 
 ## 9. Reglas de negocio
 
-- RN-01. Cada ítem de mantenimiento tiene un intervalo en kilómetros y otro en meses. Vence por el que se cumpla primero.
-- RN-02. Los intervalos salen del plan de mantenimiento del modelo. El conductor puede ajustarlos para su vehículo, y el ajuste queda registrado.
-- RN-03. El SOAT, la revisión técnico-mecánica y el impuesto vencen solo por fecha, una vez al año.
-- RN-04. El pico y placa depende de la ciudad, del tipo de vehículo y del dígito de la placa. En Medellín rige de lunes a viernes de 5:00 a. m. a 8:00 p. m., para carros por el último dígito de la placa y para motos por el primer número, con una rotación que cambia cada semestre. En esta versión solo se aplica la regla de Medellín.
-- RN-05. Al registrar un mantenimiento como hecho, desde Mantenimientos (P-05) o desde Taller (P-06), el ítem vuelve a contar desde el kilometraje y la fecha de ese registro.
-- RN-06. La fecha estimada de un vencimiento por kilómetros se calcula con el promedio de kilómetros por día del vehículo, obtenido de las actualizaciones de kilometraje del conductor. Mientras no haya al menos dos actualizaciones, se muestra solo el vencimiento por meses.
-- RN-07. Un vehículo pertenece a un solo conductor. Un conductor puede tener varios vehículos.
-- RN-08. Un mantenimiento registrado por el taller tiene prioridad sobre uno marcado por el conductor para el mismo ítem, porque trae el kilometraje real del cambio.
+- **RN-01.** Cada ítem de mantenimiento tiene un intervalo en kilómetros y otro en meses. Vence por el que se cumpla primero.
+- **RN-02.** Los intervalos salen del plan de mantenimiento del modelo. *(El ajuste por el conductor queda recortado en `RF-13`.)*
+- **RN-03.** El SOAT, la revisión técnico-mecánica y el impuesto vencen solo por fecha, una vez al año.
+- **RN-04.** El pico y placa depende de la ciudad, del tipo de vehículo, del dígito de la placa y de si el día es festivo (vía API de festivos). En Medellín rige de lunes a viernes (excepto festivos) de 5:00 a. m. a 8:00 p. m., para carros por el último dígito de la placa y para motos por el primer número, con la rotación vigente de la Secretaría de Movilidad de Medellín. Solo se aplica la regla de Medellín.
+- **RN-05.** Al registrar un mantenimiento como hecho, desde Mantenimientos (P-05) o desde Taller (P-06), el ítem actualiza `ultimo_km` y `ultima_fecha` y vuelve a contar desde ese registro.
+- **RN-06.** La fecha estimada de un vencimiento por kilómetros se calcula con el promedio de kilómetros por día del vehículo, obtenido de las actualizaciones de kilometraje del conductor. Mientras no haya al menos dos actualizaciones, se muestra solo el vencimiento por meses.
+- **RN-07.** Un vehículo pertenece a un conductor (`duenoUid`) y puede tener un taller asignado (`tallerUid`). Un conductor puede tener varios vehículos.
+- **RN-08.** Un mantenimiento registrado por el taller tiene prioridad sobre uno marcado por el conductor para el mismo ítem *(sujeto al orden de recorte si el tiempo de entrega lo exige)*.
 
 ## 10. Modelo de datos
 
 | Entidad | Atributos principales | Dónde se guarda |
 |---|---|---|
-| Usuario | id, nombre, correo, rol (conductor o mecánico) | Teléfono. En esta versión, cuentas fijas en el código |
-| Vehículo | id, usuario_id, tipo (moto o carro), marca, modelo, año, placa, ciudad, km_actual, fecha_km | Teléfono |
-| ItemMantenimiento | id, vehiculo_id, nombre, intervalo_km, intervalo_meses, ultimo_km, ultima_fecha | Teléfono |
-| Documento | id, vehiculo_id, tipo (SOAT, técnico-mecánica, impuesto), fecha_vencimiento | Teléfono |
-| MantenimientoRealizado | id, vehiculo_id, item_id, km, fecha, registrado_por (conductor o taller) | Teléfono |
+| Usuario | `uid` / `id`, `nombre`, `correo`, `rol` (`conductor` o `mecanico`) | Cloud Firestore (`usuarios/{uid}`) y sesión/preferencias locales |
+| Vehículo | `id`, `duenoUid`, `tallerUid`, `tipo` (`moto` o `carro`), `marca`, `modelo`, `anio`, `placa`, `ciudad`, `kmActual`, `fechakm`, `documentos` (lista), `items` (lista) | Cloud Firestore (`vehiculos/{id}`) y copia en SQLite |
+| ItemMantenimiento | `id`, `nombre`, `intervalo_km`, `intervalo_meses`, `ultimo_km`, `ultima_fecha` | Embebido en `items` dentro de `Vehículo` (Firestore y SQLite) |
+| Documento | `id`, `tipo` (`SOAT`, `técnico-mecánica`, `impuesto`), `fecha_vencimiento` | Embebido en `documentos` dentro de `Vehículo` (Firestore y SQLite) |
 
-**Relaciones.** Un usuario conductor tiene muchos vehículos. Cada vehículo tiene muchos ítems de mantenimiento, muchos documentos y muchos mantenimientos realizados. Cada mantenimiento realizado corresponde a un ítem y, al crearse, actualiza `ultimo_km` y `ultima_fecha` de ese ítem (RN-05).
-
-```mermaid
-erDiagram
-  USUARIO ||--o{ VEHICULO : posee
-  VEHICULO ||--o{ ITEM_MANTENIMIENTO : tiene
-  VEHICULO ||--o{ DOCUMENTO : tiene
-  VEHICULO ||--o{ MANTENIMIENTO_REALIZADO : registra
-  ITEM_MANTENIMIENTO ||--o{ MANTENIMIENTO_REALIZADO : "se cumple con"
-```
-
-No hay servidor en esta versión: toda la información vive en una base de datos local en el teléfono (SQLite, cuando se vea en clase). En este primer entregable los datos son fijos en el código. Si en el futuro se agrega un servidor, el teléfono conservaría una copia local para cumplir RNF-01.
+**Nota sobre historial de mantenimientos:** No existe una colección separada de historial en Firestore ni tabla histórica aparte; el último kilometraje y la última fecha quedan directamente en el ítem (`ultimo_km` y `ultima_fecha`), registrado como **Modificado** en `RF-08`.
 
 ## 11. Pantallas y mapa de navegación
 
 | ID | Pantalla | Rol | Para qué sirve | Atiende |
 |---|---|---|---|---|
-| P-01 | Inicio de sesión | Todos | Entrar con correo y contraseña. Según el rol, lleva a P-02 o a P-06. | RF-01, RNF-06 |
-| P-02 | Mis vehículos | Conductor | Lista de vehículos del conductor con placa, modelo y la alerta más próxima de cada uno. Botón para registrar uno nuevo. | RF-03, RNF-03 |
-| P-03 | Panel del vehículo | Conductor | Recibe el vehículo tocado en P-02. Muestra kilometraje actual, próximo mantenimiento, SOAT, técnico-mecánica, impuesto y pico y placa de hoy. Permite actualizar el kilometraje. | RF-04, RF-05, RF-07, RF-11 |
-| P-04 | Registrar vehículo | Conductor | Formulario con tipo, marca, modelo, año, placa, ciudad y kilometraje actual. | RF-02 |
-| P-05 | Mantenimientos | Conductor | Lista de ítems del vehículo con intervalo en km y meses y cuánto falta para cada uno. Permite marcar uno como hecho. | RF-06, RF-07, RF-08, RF-13 |
-| P-06 | Taller | Mecánico | Lista de vehículos atendidos y formulario para registrar un mantenimiento realizado. | RF-09, RF-10, RF-08 |
+| P-01 | Inicio de sesión y registro | Todos | Permite iniciar sesión o registrar una cuenta de conductor con Firebase Authentication. Traduce los errores y lleva a P-02 o P-06 según el rol. | RF-01, RNF-06 |
+| P-02 | Mis vehículos | Conductor | Muestra la lista de vehículos con placa, modelo y alerta más próxima. Incluye estados de carga, vacío y error, aviso sin conexión y botón para registrar un vehículo. | RF-03, RF-12, RNF-01, RNF-03 |
+| P-03 | Panel del vehículo | Conductor | Muestra el kilometraje actual, próximo mantenimiento, días restantes de cada documento, pico y placa del día y actualización rápida del kilometraje. | RF-04, RF-05, RF-07, RF-11, RNF-04 |
+| P-04 | Registrar vehículo | Conductor | Formulario validado con tipo, marca, modelo, año, placa, ciudad, kilometraje actual y selección de taller. | RF-02 |
+| P-05 | Mantenimientos | Conductor | Lista los ítems con intervalos en kilómetros y meses, cuánto falta para cada uno y la acción para marcarlo como hecho. | RF-06, RF-07, RF-08 |
+| P-06 | Taller | Mecánico | Muestra los vehículos asignados al taller y permite registrar un mantenimiento realizado mediante un formulario validado. | RF-09, RF-10, RF-08 |
+
+### Mapa de navegación
 
 ```mermaid
 flowchart LR
-  P01[P-01 Inicio de sesión] -->|Ingresar como conductor| P02[P-02 Mis vehículos]
-  P01 -->|Ingresar como mecánico| P06[P-06 Taller]
-  P02 -->|Tocar un vehículo| P03[P-03 Panel del vehículo]
-  P02 -->|Botón +| P04[P-04 Registrar vehículo]
-  P03 -->|Ver mantenimientos| P05[P-05 Mantenimientos]
+    P01[P-01 Inicio de sesión y registro] -->|Rol conductor| P02[P-02 Mis vehículos]
+    P01 -->|Rol mecánico| P06[P-06 Taller]
+    P02 -->|Tocar vehículo| P03[P-03 Panel del vehículo]
+    P02 -->|Botón +| P04[P-04 Registrar vehículo]
+    P03 -->|Ver mantenimientos| P05[P-05 Mantenimientos]
 ```
 
-Desde P-01, según el rol con el que se entra: el conductor va a P-02 y de ahí el botón "+" lleva a P-04 y tocar un vehículo lleva a P-03; desde P-03, "Ver mantenimientos" lleva a P-05. El mecánico va directo a P-06. Todas las flechas son `Navigator.push`. Desde cada pantalla se vuelve a la anterior con `Navigator.pop`, con la flecha del `AppBar` y con el botón Atrás del sistema. Desde P-02 y P-06, "Cerrar sesión" hace `pop` hacia P-01.
-
-La sección "Documentación" del mockup de agosto quedó integrada en P-03: el SOAT, la técnico-mecánica y el impuesto se muestran ahí.
+Al cerrar sesión se borra el identificador de sesión seguro y se limpia la pila de navegación para que el botón Atrás no regrese a pantallas autenticadas. Cada pantalla usa widgets comunes de carga, vacío y error, y gestiona el aviso o bloqueo de acciones cuando no hay conexión.
 
 ## 12. Mockup
 
-Las imágenes están en `docs/mockup/`, una por pantalla, con el mismo identificador de la sección 11. Los mockups de agosto, hechos antes de definir el alcance, se conservan en `docs/mockup/version-agosto/`.
+Las imágenes están en `docs/mockup/`, una por pantalla, con el mismo identificador de la sección 11. Los mockups de agosto se conservan en `docs/mockup/version-agosto/`.
 
-### P-01 Inicio de sesión
-
-![P-01 Inicio de sesión](mockup/p01-login.png)
-
-Formulario centrado con correo, contraseña y botón "Iniciar sesión". Sin enlace de registro, porque las cuentas son fijas en esta versión.
-
-### P-02 Mis vehículos
-
-![P-02 Mis vehículos](mockup/p02-mis-vehiculos.png)
-
-Lista de tarjetas, una por vehículo, con placa, marca y modelo y la alerta más próxima ("Cambio de aceite en 400 km", "SOAT vence en 12 días"). Botón flotante "+" para registrar un vehículo y "Cerrar sesión" en el `AppBar`.
-
-### P-03 Panel del vehículo
-
-![P-03 Panel del vehículo](mockup/p03-panel-vehiculo.png)
-
-Kilometraje actual arriba, con botón para actualizarlo. Debajo, la alerta más próxima destacada, las tarjetas de SOAT, técnico-mecánica e impuesto con su fecha, y una franja que dice si hoy hay pico y placa. Botón "Ver mantenimientos".
-
-### P-04 Registrar vehículo
-
-![P-04 Registrar vehículo](mockup/p04-registrar-vehiculo.png)
-
-Formulario con selector de tipo (moto o carro), campos de marca, modelo, año, placa, ciudad y kilometraje actual, y botón "Guardar".
-
-### P-05 Mantenimientos
-
-![P-05 Mantenimientos](mockup/p05-mantenimientos.png)
-
-Encabezado con placa y modelo del vehículo. Lista de ítems del plan; cada fila muestra el nombre, el intervalo ("cada 3.000 km o 3 meses"), cuánto falta por kilómetros y por fecha, un color de estado (al día, próximo, vencido) y un botón "Hecho".
-
-### P-06 Taller
-
-![P-06 Taller](mockup/p06-taller.png)
-
-Encabezado con el nombre del taller que inició sesión. Lista de vehículos atendidos por placa, modelo y dueño. Al tocar uno se llena el formulario de abajo: ítem de mantenimiento, kilometraje, fecha y botón "Registrar".
+- **P-01. Inicio de sesión y registro:** formulario con correo y contraseña, botón «Iniciar sesión», flujo de registro de cuenta y mensajes de error traducidos (correo repetido, contraseña corta o contraseña incorrecta).
+- **P-02. Mis vehículos:** tarjetas por vehículo con placa, marca, modelo y alerta más próxima. Incluye estados de carga, vacío y error, aviso sin conexión, botón «+» y opciones de sesión y tema.
+- **P-03. Panel del vehículo:** kilometraje actual con actualización en dos toques, próximo mantenimiento, días restantes de cada documento, tarjeta de pico y placa (`TarjetaPicoYPlaca`) y botón «Ver mantenimientos».
+- **P-04. Registrar vehículo:** formulario con `Form` y `validator` para tipo (moto o carro), marca, modelo, año, placa, ciudad, kilometraje actual y selector de taller (`Dropdown Menu` con usuarios de rol `mecanico`), además del botón «Guardar».
+- **P-05. Mantenimientos:** encabezado del vehículo y lista de ítems con intervalos y cuánto falta por kilómetros y meses. Incluye la acción «Hecho», que solicita kilometraje y fecha.
+- **P-06. Taller:** lista de vehículos del taller y formulario validado para registrar un mantenimiento realizado (ítem, kilometraje y fecha), además del botón para cerrar sesión.
 
 ## 13. Historias de usuario, casos de uso, restricciones y supuestos
 
-### 13.1 Historias de usuario
+### 13.1. Historias de usuario
 
-- **HU-01.** Como conductor, quiero registrar mi vehículo con su kilometraje actual, para que la app sepa desde dónde contar cada mantenimiento.
-- **HU-02.** Como conductor, quiero ver en un solo panel qué le vence a mi vehículo y en cuánto, para no enterarme cuando ya pasó.
+- **HU-01.** Como conductor, quiero registrarme y registrar mi vehículo con su kilometraje actual y taller, para que la app sepa desde dónde contar cada mantenimiento y sincronizar los datos.
+- **HU-02.** Como conductor, quiero ver en un solo panel qué le vence a mi vehículo y en cuánto tiempo, y recibir notificaciones locales en eventos clave, para no enterarme cuando ya pasó.
 - **HU-03.** Como conductor, quiero actualizar el kilometraje en dos toques, para hacerlo cada vez que tanqueo sin que me dé pereza.
-- **HU-04.** Como conductor, quiero saber si hoy tengo pico y placa antes de salir, para no llevarme la multa.
-- **HU-05.** Como conductor con dos vehículos, quiero verlos en una sola lista con la alerta de cada uno, para no revisar uno por uno.
-- **HU-06.** Como mecánico, quiero registrar el mantenimiento que acabo de hacer con el kilometraje real, para que el próximo aviso del cliente sea correcto.
+- **HU-04.** Como conductor, quiero saber si hoy tengo pico y placa antes de salir, considerando los festivos de Colombia, para no llevarme una multa.
+- **HU-05.** Como conductor con dos vehículos, quiero verlos en una sola lista con la alerta de cada uno y consultarlos sin conexión, para no revisar uno por uno ni depender de la red.
+- **HU-06.** Como mecánico, quiero ver los vehículos que atiendo y registrar el mantenimiento que acabo de hacer con el kilometraje real, para que el próximo aviso del cliente sea correcto.
 
-### 13.2 Casos de uso
+### 13.2. Casos de uso
 
-**Caso de uso 1: registrar un vehículo.**
-Actor: conductor. Precondición: tiene sesión iniciada y está en Mis vehículos (P-02). Flujo: toca el botón "+", llena tipo, marca, modelo, año, placa, ciudad y kilometraje actual, y toca "Guardar"; la app crea el vehículo con los ítems de mantenimiento del plan de su modelo y vuelve a la lista, donde ya aparece. Excepción: si la placa ya está registrada, la app no guarda y muestra el mensaje "Esa placa ya existe".
+**Caso de uso 1: registrar un vehículo**
 
-**Caso de uso 2: registrar un mantenimiento realizado.**
-Actor: mecánico. Precondición: tiene sesión iniciada como mecánico y el vehículo ya existe. Flujo: en Taller (P-06) toca el vehículo, elige el ítem de mantenimiento, escribe el kilometraje y la fecha, y toca "Registrar"; la app guarda el mantenimiento y reinicia el contador de ese ítem desde ese kilometraje y esa fecha (RN-05). Excepción: si el kilometraje es menor que el último registrado para ese vehículo, la app lo rechaza y lo explica.
+- **Actor:** conductor.
+- **Precondición:** tiene sesión iniciada y está en Mis vehículos (P-02).
+- **Flujo:** toca «+», completa tipo, marca, modelo, año, placa, ciudad y kilometraje actual; elige el taller; la app valida los datos y guarda mediante el repositorio. El vehículo aparece en P-02.
+- **Excepción:** una placa vacía o duplicada, un año imposible o un kilometraje negativo impiden guardar y muestran el mensaje correspondiente.
 
-**Caso de uso 3: ver el próximo vencimiento.**
-Actor: conductor. Precondición: el vehículo tiene kilometraje registrado. Flujo: toca el vehículo en Mis vehículos; la app calcula, para cada ítem, cuánto falta por kilómetros y cuánto por meses, muestra el que llegue primero (RN-01) y destaca el más cercano en el panel. Excepción: si solo hay una actualización de kilometraje, la app no puede estimar el ritmo de uso y muestra solo el vencimiento por meses (RN-06).
+**Caso de uso 2: registrar un mantenimiento realizado**
 
-### 13.3 Restricciones
+- **Actor:** mecánico o conductor desde P-05.
+- **Precondición:** tiene sesión iniciada y el vehículo existe.
+- **Flujo:** selecciona el vehículo y el ítem, ingresa kilometraje y fecha y registra el mantenimiento. Se actualizan `ultimo_km` y `ultima_fecha` del ítem y se guarda mediante el repositorio (RN-05).
+- **Excepción:** los datos inválidos o la falta de conexión en operaciones que requieren red muestran un error o un bloqueo con su explicación.
 
-- Solo Android en esta versión.
-- Solo se implementa con lo visto en clase: `StatelessWidget`, `StatefulWidget`, `Scaffold`, `ListView.builder`, `TextField`, `Navigator.push` y `Navigator.pop`. Sin paquetes de navegación ni de manejo de estado.
-- Los planes de mantenimiento se cargan como datos fijos por modelo; no hay consulta a fabricantes.
-- El pico y placa se aplica solo con la regla de Medellín.
+**Caso de uso 3: ver el próximo vencimiento y el pico y placa**
 
-### 13.4 Supuestos
+- **Actor:** conductor.
+- **Precondición:** el vehículo existe.
+- **Flujo:** abre P-03. La app calcula cuánto falta por kilómetros y por meses y toma el vencimiento que ocurra primero (RN-01 y RN-06); muestra los días restantes de los documentos y evalúa el pico y placa de Medellín consultando la API de festivos.
+- **Excepción:** si no hay conexión o falla la consulta de festivos, muestra un error claro y un botón «Reintentar», sin cerrar la app.
 
-- El conductor conoce el kilometraje de su vehículo y lo actualiza al menos una vez al mes.
+### 13.3. Restricciones
+
+- La ejecución y las pruebas se realizan en Android (emulador o teléfono); `sqflite` no funciona en Chrome.
+- Se utiliza Clean Architecture en tres capas (`domain`, `data` y `presentation`), estado con `ChangeNotifier` y `ListenableBuilder`, e inyección por constructor desde `main.dart`. No se usan `provider`, `riverpod` ni `bloc`.
+- Ninguna clave ni archivo sensible de Firebase (`firebase_options.dart`, `google-services.json`) se incluye en el repositorio.
+- Los planes de mantenimiento se cargan como datos fijos por modelo y el pico y placa se limita a la regla de Medellín.
+
+### 13.4. Supuestos
+
+- El conductor conoce el kilometraje de su vehículo y lo actualiza periódicamente.
 - El plan de mantenimiento del fabricante está disponible en el manual del propietario de cada modelo.
-- El taller que atiende el vehículo está dispuesto a registrar el mantenimiento en la app.
-- El teléfono tiene la fecha del sistema correcta; de ella dependen los vencimientos por meses y el pico y placa del día.
+- Las cuentas de taller reciben el rol `mecanico` en la consola de Firebase después de registrarse.
+- El dispositivo tiene la fecha del sistema correcta y las reglas de Firestore están publicadas en el proyecto.
 
 ## 14. Arquitectura técnica y navegación implementada
 
-**Entorno.** Flutter 3.44.9, Dart 3.12.2.
+**Entorno.** Flutter y Dart, según el entorno del proyecto.
 
-**Paquetes previstos.** Ninguno adicional en esta versión: solo el SDK de Flutter. Para guardar los datos en el teléfono en una versión futura se prevé `sqflite`, cuando se vea en clase.
+**Paquetes utilizados.** `firebase_core 5.1.0`, `firebase_auth 7.0.1`, `cloud_firestore 7.1.0`, `sqflite 2.4.2+1`, `path 1.9.1`, `shared_preferences 2.5.5`, `flutter_secure_storage 11.2.0`, `http 1.6.0` y `flutter_local_notifications 22.3.3`.
 
-**Estructura de `lib/`.**
+**Capas y fuente intercambiable.** La aplicación sigue Clean Architecture en tres capas:
 
-```
-lib/
-  main.dart                       punto de entrada; home es P-01
-  modelos/
-    vehiculo.dart                 clases Usuario, Vehiculo, ItemMantenimiento y Documento, y los datos fijos de ejemplo
-  pantallas/
-    login.dart                    P-01
-    mis_vehiculos.dart            P-02
-    panel_vehiculo.dart           P-03
-    registrar_vehiculo.dart       P-04
-    mantenimientos.dart           P-05
-    taller.dart                   P-06
-  widgets/
-    tarjeta_vehiculo.dart         tarjeta reutilizada en P-02 y P-06
-```
+- `lib/domain/`: contiene `entities/` (Usuario, Vehiculo, ItemMantenimiento y Documento), `failures/falla.dart`, `repositories/` (CuentaRepository, VehiculosRepository y FestivosRepository) y `usecases/` (casos de uso en Dart puro, sin dependencias de Flutter ni Firebase). Esta capa no importa las otras.
+- `lib/data/`: contiene `dtos/`, `firestore/` (`firebase_cuenta_repository.dart` y `firestore_vehiculos_repository.dart`), `sqlite/`, `api/` (consulta de festivos con `http.get`, timeout de cinco segundos, validación de `statusCode`, `jsonDecode`, `fromJson`, manejo de errores y reintentos), `local/`, `memoria/` y `notificaciones/`. Esta capa importa `domain`.
+- `lib/presentation/`: contiene `comun/` (widgets de carga, vacío, error y aviso sin conexión), `cuenta/`, `registro_vehiculo/`, `ajustes/`, `vehiculos/`, `panel/`, `mantenimientos/`, `taller/` y `pico_y_placa/` (`TarjetaPicoYPlaca`). Esta capa importa `domain`.
+- `lib/main.dart`: es el único punto de entrada que conoce las tres capas, ensambla las dependencias por constructor y permite cambiar la fuente de datos.
 
-**Tabla de rutas.**
+### Tabla de rutas
 
-| Pantalla | Archivo | Se llega desde | Recibe |
+| Pantalla | Módulo o carpeta | Rol | Responsabilidad |
 |---|---|---|---|
-| P-01 | `lib/pantallas/login.dart` | Es el `home` de `main.dart` | Nada |
-| P-02 | `lib/pantallas/mis_vehiculos.dart` | P-01, con `Navigator.push` al ingresar como conductor | El correo del usuario |
-| P-03 | `lib/pantallas/panel_vehiculo.dart` | P-02, con `Navigator.push` al tocar un vehículo | El vehículo tocado |
-| P-04 | `lib/pantallas/registrar_vehiculo.dart` | P-02, con `Navigator.push` desde el botón + | Nada |
-| P-05 | `lib/pantallas/mantenimientos.dart` | P-03, con `Navigator.push` desde "Ver mantenimientos" | El vehículo |
-| P-06 | `lib/pantallas/taller.dart` | P-01, con `Navigator.push` al ingresar como mecánico | El usuario mecánico (Usuario), por constructor |
+| P-01 | `lib/presentation/cuenta` | Todos | Inicio de sesión y registro con Firebase Auth, traducción de errores y navegación según el rol. |
+| P-02 | `lib/presentation/vehiculos` | Conductor | Lista de vehículos, alertas próximas, estados de carga/vacío/error y modo sin conexión. |
+| P-03 | `lib/presentation/panel` y `lib/presentation/pico_y_placa` | Conductor | Panel del vehículo, actualización de kilometraje, documentos y `TarjetaPicoYPlaca`. |
+| P-04 | `lib/presentation/registro_vehiculo` | Conductor | Formulario validado, selección de taller y guardado. |
+| P-05 | `lib/presentation/mantenimientos` | Conductor | Lista de ítems, intervalos, cuánto falta y marcado como hecho. |
+| P-06 | `lib/presentation/taller` | Mecánico | Lista de vehículos del taller, registro validado de mantenimiento y cierre de sesión. |
 
-**Cómo viaja el dato de la lista al detalle.** El vehículo tocado en P-02 se pasa por el constructor de P-03, como se hizo en la actividad de la semana 5:
+## 15. Almacenamiento: nube y local
 
-```dart
-onTap: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => PanelVehiculo(vehiculo: vehiculo),
-    ),
-  );
-},
-```
+| Mecanismo | Qué guarda | Ubicación o configuración | Comportamiento sin conexión y seguridad |
+|---|---|---|---|
+| Cloud Firestore | `usuarios/{uid}` (nombre, correo y rol) y `vehiculos/{id}` (`duenoUid`, `tallerUid`, tipo, marca, modelo, año, placa, ciudad, `kmActual`, `fechakm`, documentos e ítems). | Nube de Firebase, en el plan gratuito. `firebase_options.dart` y `google-services.json` se mantienen fuera del repositorio. | Reglas en `firestore.rules` por rol, con consulta a `usuarios/{uid}`. Al crear `usuarios/{uid}`, el rol debe ser `conductor`; el taller asociado mediante `tallerUid` solo edita ítems, `kmActual` y `fechakm`. |
+| SQLite (`sqflite` + `path`) | Copia local de vehículos, ítems y documentos. | Base de datos local en el dispositivo Android. | Permite consultar lo último guardado sin conexión o en modo avión y sincroniza con Firestore cuando vuelve la conexión. |
+| `flutter_secure_storage` | Identificador de la sesión activa. | Almacenamiento seguro del dispositivo. | Se guarda al iniciar sesión, se lee al abrir la app para entrar directamente y se borra al cerrar sesión. |
+| `shared_preferences` | Preferencia de tema claro u oscuro. | Preferencias locales del dispositivo. | Conserva el tema entre aperturas mediante `ColorScheme.fromSeed`, en modo claro y oscuro. |
+| Memoria (`lib/data/memoria`) | Datos de ejemplo para pruebas y contingencia. | Memoria durante la ejecución. | Permite trabajar sin Firebase o cambiar la fuente de datos desde `lib/main.dart`. |
 
-**Datos fijos de ejemplo.** Dos cuentas (una de conductor y una de mecánico) y dos vehículos en Medellín: una moto Suzuki Gixxer 250 (placa ABC12D) con cinco ítems tomados del plan de revisiones del manual (cambio de aceite cada 3.000 km o 3 meses; filtro de aire y bujía cada 6.000 km o 6 meses; kit de arrastre y llantas cada 12.000 km o 12 meses), y un carro Renault Logan (placa KLM456) con cambio de aceite cada 5.000 km o 6 meses y llantas cada 40.000 km o 48 meses. Con eso se muestra la regla RN-01 en la sustentación. En este entregable los objetos no llevan id: cada vehículo guarda sus ítems y sus documentos adentro, y MantenimientoRealizado todavía no existe en el código porque no hay lógica de registro. Los id, las claves foráneas y esa entidad de la sección 10 aparecen cuando los datos pasen a la base local. Las claves de las cuentas de prueba están en el código solo para la demo; RNF-06 aplica cuando exista guardado real de usuarios.
+## 16. Aportes por integrante y pull requests
+
+| Integrante | Carpetas y responsabilidades | Ramas y pull requests |
+|---|---|---|
+| **Anderson Sánchez** | `lib/main.dart`, `pubspec.yaml`, `android/`, `.gitignore`, `.env.example`, plantilla de PR, `lib/domain/entities`, `lib/domain/repositories`, `lib/presentation/comun`, `lib/data/memoria`, `lib/data/sqlite`, `lib/data/notificaciones`, `lib/presentation/vehiculos` (P-02), `lib/presentation/panel` (P-03), `lib/data/firestore/firestore_vehiculos_repository.dart`, `docs/presentacion` y etiqueta `v1.0-entrega`. | `feature/base-capas` (A0), `feature/vehiculos-sqlite` (A1), `feature/vehiculos-nube` (A2), `feature/panel-vehiculo` (A3), `feature/notificaciones` (A4), `docs/presentacion-entrega-final` (A5). |
+| **Juan Pablo Bustos** | `lib/presentation/cuenta` (P-01 y registro), `lib/presentation/registro_vehiculo` (P-04), `lib/presentation/ajustes`, `lib/data/firestore/firebase_cuenta_repository.dart`, `lib/data/local`, `firestore.rules`, `README.md` y capturas en Android. | `feature/cuenta-firebase` (J1), `feature/roles` (J2), `feature/registrar-vehiculo` (J3), `feature/reglas-firestore` (J4), `feature/sesion-y-tema` (J5), `docs/readme-final` (J6). |
+| **David Muñoz** | Cálculos en Dart puro (`lib/domain/usecases`) con pruebas (`test/`), `lib/data/api` (festivos y pico y placa), `lib/presentation/mantenimientos` (P-05), `lib/presentation/taller` (P-06), `lib/presentation/pico_y_placa` (`TarjetaPicoYPlaca`) y `docs/definicion.md`. | `feature/reglas-negocio` (D1), `feature/mantenimientos` (D2), `feature/taller` (D3), `feature/pico-y-placa-api` (D4), `docs/definicion-final` (D5). |
+
+Ningún integrante fusiona su propio pull request. Cada PR es revisado, aprobado y fusionado por el revisor asignado en GitHub sobre la rama `main` protegida.
 
 ## Historial de cambios
 
@@ -336,36 +304,40 @@ onTap: () {
 |---|---|---|
 | 22/08/2026 | Primer commit del proyecto Flutter. | Anderson Sánchez |
 | 29/08/2026 | SRS inicial y mockups del panel, documentación, mantenimiento y mi vehículo. | Anderson Sánchez, David Muñoz |
-| 24/09/2026 | Migración del SRS a este documento con las 14 secciones. Se definen dos roles, seis pantallas y el mapa de navegación. Se saca del alcance el chatbot, la API de fabricantes y los datos de sensores. El SRS pasa a `docs/srs-agosto.md` y los mockups de agosto a `docs/mockup/version-agosto/`. | Anderson Sánchez |
+| 24/09/2026 | Migración del SRS a este documento con las 14 secciones. Se definen dos roles, seis pantallas y el mapa de navegación. Se excluyen el chatbot, la API de fabricantes y los datos de sensores. El SRS pasa a `docs/srs-agosto.md` y los mockups de agosto a `docs/mockup/version-agosto/`. | Anderson Sánchez |
 | 25/09/2026 | Pantallas P-01 y P-04 y mockups p01 y p04. | Juan Pablo Bustos |
 | 25/09/2026 | Pantallas P-05 y P-06. | David Muñoz |
 | 25/09/2026 | Pantallas P-02 y P-03, mockups p02 y p03. | Anderson Sánchez |
-| 25/09/2026 | Navegación: main.dart arranca en P-01 y el login lleva a P-02 o P-06 según el rol. | Juan Pablo Bustos |
-| 26/09/2026 | Navegación de P-02 a P-03 y P-04, y de P-03 a P-05. Cerrar sesión con pop. | Anderson Sánchez |
+| 25/09/2026 | Navegación: `main.dart` arranca en P-01 y el login lleva a P-02 o P-06 según el rol. | Juan Pablo Bustos |
+| 26/09/2026 | Navegación de P-02 a P-03 y P-04, y de P-03 a P-05. Cierre de sesión con `pop`. | Anderson Sánchez |
+| 04/12/2026 | Actualización a la versión final de 16 secciones: trazabilidad de RF/RNF (implementado, modificado o recortado), Clean Architecture, Firebase Auth/Firestore, SQLite, almacenamiento seguro y preferencias, API de festivos para pico y placa, notificaciones locales, almacenamiento en nube y local, y aportes por integrante y pull requests. | David Muñoz |
 
 ## Referencias
 
-- Oscar Sánchez, "Semana 5. Navegación entre pantallas", curso IF2004, 2026-02. Usada para la sección 14 y para el patrón de paso de datos por constructor. Enlace: https://oscarleosanchez.github.io/sitio-iue-2026-02/movil/semana-05/
-- Flutter, "Navigation and routing". Usada para la sección 14. Enlace: https://docs.flutter.dev/ui/navigation
-- Congreso de Colombia, Ley 769 de 2002, Código Nacional de Tránsito Terrestre, artículo 131. Usada para la sección 2. Enlace: http://www.secretariasenado.gov.co/senado/basedoc/ley_0769_2002.html
-- Alcaldía de Medellín, Secretaría de Movilidad, "Pico y placa". Usada para RN-04 y RF-11: horario, dígito que aplica a carros y a motos, y rotación semestral. Enlace: https://www.medellin.gov.co/es/secretaria-de-movilidad/pico-y-placa/
-- Suzuki, manual del propietario de la Gixxer 250, plan de mantenimiento periódico. Usada para RN-01, RN-02 y los datos fijos de la sección 14. Manual impreso que acompaña la moto.
+- Oscar Sánchez, «Semana 5. Navegación entre pantallas», curso IF2004, 2026-02. Usada para la sección 14 y el patrón de paso de datos por constructor. [https://oscarleosanchez.github.io/sitio-iue-2026-02/movil/semana-05/](https://oscarleosanchez.github.io/sitio-iue-2026-02/movil/semana-05/)
+- Flutter, «Navigation and routing». Usada para la sección 14. [https://docs.flutter.dev/ui/navigation](https://docs.flutter.dev/ui/navigation)
+- Congreso de Colombia, Ley 769 de 2002, Código Nacional de Tránsito Terrestre, artículo 131. Usada para la sección 2. [http://www.secretariasenado.gov.co/senado/basedoc/ley_0769_2002.html](http://www.secretariasenado.gov.co/senado/basedoc/ley_0769_2002.html)
+- Alcaldía de Medellín, Secretaría de Movilidad, «Pico y placa». Usada para RN-04, RF-11 y la rotación semestral de Medellín. [https://www.medellin.gov.co/es/secretaria-de-movilidad/pico-y-placa/](https://www.medellin.gov.co/es/secretaria-de-movilidad/pico-y-placa/)
+- Nager.Date Public Holidays API, festivos por país y año. Usada para RF-11 y la evaluación de festivos en pico y placa. [https://date.nager.at/](https://date.nager.at/)
+- Documentación de Firebase (Authentication y Cloud Firestore) y paquetes Flutter (`sqflite`, `flutter_secure_storage`, `shared_preferences`, `http` y `flutter_local_notifications`). [https://firebase.google.com/docs](https://firebase.google.com/docs) y [https://pub.dev/](https://pub.dev/)
+- Suzuki, manual del propietario de la Gixxer 250, plan de mantenimiento periódico. Manual impreso que acompaña la moto.
 
 ## Declaración de uso de inteligencia artificial
 
-**Herramientas.** Claude (Anthropic), en la interfaz de chat y en Claude Code.
+**Herramientas.** Claude (Anthropic), en la interfaz de chat y en Claude Code, y asistentes de IA de apoyo en la redacción y estructuración del documento.
 
 **Para qué se usó.**
 
-- Estructura de este documento: Claude organizó en las 14 secciones de la plantilla el contenido del SRS que el equipo escribió en agosto (problema, stakeholders, objetivos, reglas y casos de uso).
-- Primer borrador de las secciones 4 y 6 a 14, a partir de las decisiones que el equipo tomó el 23 y el 24 de septiembre: los dos roles, las seis pantallas, la regla "kilómetros o meses, lo que llegue primero", el caso real del cambio de aceite y el plan de mantenimiento de la Gixxer 250.
+- Estructura del documento: Claude organizó en las 14 secciones de la plantilla el contenido del SRS que el equipo escribió en agosto (problema, stakeholders, objetivos, reglas y casos de uso).
+- Primer borrador de las secciones 4 y 6 a 14, a partir de las decisiones que el equipo tomó el 23 y el 24 de septiembre: los dos roles, las seis pantallas, la regla «kilómetros o meses, lo que llegue primero», el caso real del cambio de aceite y el plan de mantenimiento de la Gixxer 250.
 - Reorganización del repositorio a la estructura que pide la actividad, las clases de `lib/modelos/vehiculo.dart` y el esqueleto de las pantallas, con Claude Code, pidiendo explicación de cada parte antes de aceptarla.
-- Navegación de las pantallas P-02 y P-03 con Claude Code, pidiendo la explicación de la pila en cada salto y por qué el vehículo tocado es el que llega al panel.
+- Navegación de las pantallas P-02 y P-03 con Claude Code, pidiendo explicación de la pila en cada salto y de por qué el vehículo tocado es el que llega al panel.
+- Consolidación final de 16 secciones: estructuración de la trazabilidad de requisitos y reglas, actualización de arquitectura y modelo de datos, y redacción de las secciones 15 y 16 y del historial y las referencias a partir de las decisiones y el reparto de trabajo del equipo.
 
-**Qué aceptamos.** La separación entre documentos, que vencen por fecha, y mantenimientos, que vencen por kilómetros o meses. El rol de mecánico como quien reinicia el contador con el kilometraje real. La estructura de seis pantallas y el mapa de navegación.
+**Qué aceptamos.** La separación entre documentos, que vencen por fecha, y mantenimientos, que vencen por kilómetros o meses, lo que llegue primero. El rol de mecánico como quien reinicia el contador con el kilometraje real. La estructura de seis pantallas y el mapa de navegación, junto con la evolución a Clean Architecture en tres capas, almacenamiento híbrido (Firestore, SQLite, almacenamiento seguro y preferencias), API de festivos y notificaciones locales.
 
-**Qué corregimos.** Un borrador de las secciones 6 a 9 se había escrito con otra numeración (roles, pantallas, reglas y modelo); se reacomodó a la plantilla y sus aportes (por qué dos roles, el uso de SQLite y las descripciones de P-05 y P-06) se integraron en las secciones 4, 10 y 12.
+**Qué corregimos.** Un borrador de las secciones 6 a 9 se había escrito con otra numeración (roles, pantallas, reglas y modelo); se reacomodó a la plantilla y sus aportes (por qué dos roles, el uso de SQLite y las descripciones de P-05 y P-06) se integraron en las secciones 4, 10 y 12. En la versión final también se ajustó el documento para reflejar el recorte de RF-13, la ausencia de una colección separada de historial (el último kilometraje y la última fecha se guardan en el ítem), el rol inicial `conductor` al registrarse y las reglas de revisión de pull requests.
 
-**Qué descartamos.** Una pantalla aparte de Documentación (P-07): se integró en el panel del vehículo. Las notificaciones push para esta versión.
+**Qué descartamos.** Una pantalla aparte de Documentación (P-07), que se integró en el panel del vehículo; las notificaciones push para esta versión y los elementos recortados por prioridad o cronograma.
 
-**Qué escribimos nosotros.** El problema original y los stakeholders del SRS de agosto, la elección del tema y de los roles, el caso real de la sección 2, los mockups, las referencias y el código de las pantallas.
+**Qué escribimos nosotros.** El problema original y los stakeholders del SRS de agosto, la elección del tema y de los roles, el caso real de la sección 2, los mockups, las referencias, el código de las pantallas y las decisiones de reparto, arquitectura y pruebas del equipo.
