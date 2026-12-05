@@ -4,11 +4,15 @@ import 'package:vehiculos/data/memoria/cuenta_en_memoria.dart';
 import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/vehiculos_sincronizados.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
+import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
+import 'package:vehiculos/presentation/mantenimientos/mantenimientos_pantalla.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_pantalla.dart';
+import 'package:vehiculos/presentation/taller/taller_pantalla.dart';
 import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_pantalla.dart';
 
 import 'fakes/copia_local_falsa.dart';
+import 'fakes/festivos_falsos.dart';
 import 'fakes/remoto_falso.dart';
 
 const conductor = Usuario(
@@ -17,6 +21,26 @@ const conductor = Usuario(
   correo: 'conductor@correo.com',
   rol: 'conductor',
 );
+
+const mecanico = Usuario(
+  id: 'taller-demo',
+  nombre: 'Taller Moto Center',
+  correo: 'taller@correo.com',
+  rol: 'mecanico',
+);
+
+/// Los botones con ese texto. OutlinedButton.icon es una subclase privada,
+/// así que se busca cualquier ButtonStyleButton.
+List<ButtonStyleButton> botones(WidgetTester tester, String texto) {
+  return tester
+      .widgetList<ButtonStyleButton>(
+        find.ancestor(
+          of: find.text(texto),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      )
+      .toList();
+}
 
 void main() {
   late RemotoFalso remoto;
@@ -38,6 +62,7 @@ void main() {
             usuario: conductor,
             vehiculos: vehiculos,
             cuenta: CuentaEnMemoria(),
+            festivos: FestivosFalsos(),
           ),
         ),
       );
@@ -97,6 +122,7 @@ void main() {
           home: PanelVehiculo(
             vehiculo: vehiculosDeEjemplo.first,
             vehiculos: vehiculos,
+            festivos: FestivosFalsos(),
           ),
         ),
       );
@@ -145,5 +171,135 @@ void main() {
         expect(botonActualizar(tester).onPressed, isNotNull);
       },
     );
+  });
+
+  group('Panel: tarjeta de pico y placa', () {
+    testWidgets('si no hay festivos muestra el error y Reintentar la carga', (
+      tester,
+    ) async {
+      final festivos = FestivosFalsos()..falla = const Falla('sin-conexion');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PanelVehiculo(
+            vehiculo: vehiculosDeEjemplo.first,
+            vehiculos: vehiculos,
+            festivos: festivos,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pico y placa hoy'), findsOneWidget);
+      expect(
+        find.text('Sin conexión: no se pudo consultar si hoy es festivo.'),
+        findsOneWidget,
+      );
+
+      festivos.falla = null;
+      await tester.ensureVisible(find.text('Reintentar'));
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Reintentar'), findsNothing);
+      expect(festivos.consultas, 2);
+    });
+  });
+
+  group('Mantenimientos', () {
+    Future<void> abrir(WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Mantenimientos(
+            vehiculo: vehiculosDeEjemplo.first,
+            vehiculos: vehiculos,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('con conexión: marcar hecho guarda en la nube', (tester) async {
+      await abrir(tester);
+
+      expect(find.byType(AvisoSinConexion), findsNothing);
+      final registrar = find.text('Registrar nuevo').first;
+      expect(botones(tester, 'Registrar nuevo').first.enabled, isTrue);
+
+      await tester.tap(registrar);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mantenimiento registrado'), findsOneWidget);
+      final guardado = remoto.guardados.single;
+      expect(guardado.items.first.nombre, 'Cambio de aceite');
+      expect(guardado.items.first.ultimoKm, 4800);
+    });
+
+    testWidgets('sin conexión: aviso y Registrar nuevo deshabilitado con '
+        'el motivo', (tester) async {
+      await abrir(tester);
+
+      remoto.cambiarConexion(sinConexion: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AvisoSinConexion), findsOneWidget);
+      expect(
+        botones(tester, 'Registrar nuevo').every((b) => !b.enabled),
+        isTrue,
+      );
+      expect(
+        find.text('Registrar un mantenimiento necesita conexión.'),
+        findsWidgets,
+      );
+
+      remoto.cambiarConexion(sinConexion: false);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AvisoSinConexion), findsNothing);
+      expect(botones(tester, 'Registrar nuevo').first.enabled, isTrue);
+    });
+  });
+
+  group('Taller', () {
+    Future<void> abrir(WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Taller(mecanico: mecanico, vehiculos: vehiculos),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('con conexión: lista los vehículos y se puede registrar', (
+      tester,
+    ) async {
+      await abrir(tester);
+
+      expect(find.byType(AvisoSinConexion), findsNothing);
+      expect(find.textContaining('ABC12D'), findsOneWidget);
+      expect(
+        botones(tester, 'Registrar mantenimiento').every((b) => b.enabled),
+        isTrue,
+      );
+    });
+
+    testWidgets('sin conexión: aviso y Registrar mantenimiento '
+        'deshabilitado con el motivo', (tester) async {
+      await abrir(tester);
+
+      remoto.cambiarConexion(sinConexion: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AvisoSinConexion), findsOneWidget);
+      // La lista sigue: es la copia del teléfono.
+      expect(find.textContaining('ABC12D'), findsOneWidget);
+      expect(
+        botones(tester, 'Registrar mantenimiento').every((b) => !b.enabled),
+        isTrue,
+      );
+      expect(
+        find.text('Registrar un mantenimiento necesita conexión.'),
+        findsWidgets,
+      );
+    });
   });
 }

@@ -68,7 +68,11 @@ class RemotoFalso implements VehiculosRepository {
         controlador.add(_sinConexion);
         cambios = _cambiosDeConexion.stream.listen(controlador.add);
       },
-      onCancel: () => cambios?.cancel(),
+      // Sin devolver el Future del cancel: así .first termina también
+      // dentro de testWidgets, donde ese Future no llega a completarse.
+      onCancel: () {
+        cambios?.cancel();
+      },
     );
     return controlador.stream;
   }
