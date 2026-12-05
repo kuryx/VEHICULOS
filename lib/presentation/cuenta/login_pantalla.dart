@@ -215,6 +215,9 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   builder: (context, _) => FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF1E50C8),
+                      // Blanco, como en tema claro: en tema oscuro el texto
+                      // del tema es oscuro y no se leería sobre este azul.
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),

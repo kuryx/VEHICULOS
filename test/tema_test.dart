@@ -129,6 +129,18 @@ void main() {
       expect(brilloDe(tester, PantallaLogin), Brightness.dark);
     });
 
+    testWidgets('en tema oscuro el login se lee: botón con texto blanco y '
+        'campos con el relleno del tema', (tester) async {
+      final tema = TemaViewModel(PreferenciasEnMemoria(temaOscuro: true));
+      await tema.cargar();
+      await abrirApp(tester, tema);
+
+      final boton = tester.widget<FilledButton>(find.byType(FilledButton));
+      expect(boton.style?.foregroundColor?.resolve({}), Colors.white);
+      final campo = tester.widget<TextField>(find.byType(TextField).first);
+      expect(campo.decoration?.fillColor, isNull);
+    });
+
     testWidgets('sin tema guardado arranca en claro', (tester) async {
       final tema = TemaViewModel(PreferenciasEnMemoria());
       await tema.cargar();
