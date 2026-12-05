@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/item_mantenimiento.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/calcular_estado_item.dart';
+import 'package:vehiculos/domain/usecases/observar_conexion.dart';
+import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
+import 'package:vehiculos/domain/usecases/registrar_mantenimiento.dart';
+import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
+import 'package:vehiculos/presentation/mantenimientos/mantenimientos_view_model.dart';
 
 /// Pantalla P-05 — Mantenimientos.
 ///
 /// Recibe un [Vehiculo] del modelo de datos (lib/domain/entities/vehiculo.dart).
-/// Para cada [ItemMantenimiento] del vehículo, esta pantalla calcula:
-///  - cuántos km faltan y qué porcentaje de vida útil queda,
-///  - si el ítem ya venció por km o por fecha (RN-01: vence lo que se
-///    cumpla primero),
-///  - una fecha estimada de vencimiento usando el promedio de km por día
-///    del vehículo (RN-06).
+/// Para cada [ItemMantenimiento] del vehículo muestra lo que calcula
+/// CalcularEstadoItem: cuántos km faltan, qué porcentaje de vida útil queda,
+/// si ya venció por km o por fecha (RN-01) y la fecha estimada (RN-06).
+/// Marcar un ítem como hecho lo guarda con el repositorio (RN-05).
 ///
 /// El historial de mantenimientos realizados (entidad MantenimientoRealizado
 /// de la sección 9) todavía no está en vehiculo.dart, así que se recibe
@@ -33,128 +37,93 @@ class Mantenimientos extends StatefulWidget {
   State<Mantenimientos> createState() => _MantenimientosState();
 }
 
-class _EstadoItem {
-  final int kmRestantes;
-  final double progreso; // 0.0 a 1.0 = vida útil restante
-  final String estado; // 'ok' | 'proximo' | 'vencido'
-  final DateTime fechaEstimada;
-
-  _EstadoItem({
-    required this.kmRestantes,
-    required this.progreso,
-    required this.estado,
-    required this.fechaEstimada,
-  });
-}
-
 class _MantenimientosState extends State<Mantenimientos> {
   static const Color azulPrincipal = Color(0xFF0D4A8F);
   static const Color rojoUrgente = Color(0xFFD32F2F);
 
+  late final MantenimientosViewModel _vm;
+
+  @override
+  void initState() {
+    super.initState();
+    _vm = MantenimientosViewModel(
+      observar: ObservarVehiculosDelConductor(widget.vehiculos),
+      observarConexion: ObservarConexion(widget.vehiculos),
+      registrar: RegistrarMantenimiento(widget.vehiculos),
+      calcularEstado: const CalcularEstadoItem(),
+      vehiculo: widget.vehiculo,
+      reloj: DateTime.now,
+    );
+  }
+
+  @override
+  void dispose() {
+    _vm.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Vehiculo v = widget.vehiculo;
+    return ListenableBuilder(
+      listenable: _vm,
+      builder: (context, _) {
+        final Vehiculo v = _vm.vehiculo;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          '${v.marca} ${v.modelo} · ${v.placa}',
-          style: const TextStyle(color: Colors.black87),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ...List.generate(v.items.length, (index) {
-            final item = v.items[index];
-            final estado = _calcularEstado(v, item);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: _tarjetaItem(item, estado, index),
-            );
-          }),
-          if (widget.historial.isNotEmpty) _tarjetaHistorial(widget.historial),
-        ],
-      ),
+        return Scaffold(
+          backgroundColor: const Color(0xFFF4F6FA),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: Colors.black87),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              '${v.marca} ${v.modelo} · ${v.placa}',
+              style: const TextStyle(color: Colors.black87),
+            ),
+          ),
+          body: Column(
+            children: [
+              if (_vm.sinConexion) const AvisoSinConexion(),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    for (final item in v.items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _tarjetaItem(item, _vm.estadoDe(item)),
+                      ),
+                    if (widget.historial.isNotEmpty)
+                      _tarjetaHistorial(widget.historial),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  /// RN-01, RN-06: estado, porcentaje restante y fecha estimada de un ítem.
-  _EstadoItem _calcularEstado(Vehiculo v, ItemMantenimiento item) {
-    final int kmConsumidos = v.kmActual - item.ultimoKm;
-    final int kmRestantes = item.intervaloKm - kmConsumidos;
-
-    final DateTime fechaVenceMeses = DateTime(
-      item.ultimaFecha.year,
-      item.ultimaFecha.month + item.intervaloMeses,
-      item.ultimaFecha.day,
-    );
-    final DateTime hoy = DateTime.now();
-    final bool vencidoPorKm = kmRestantes <= 0;
-    final bool vencidoPorFecha = !hoy.isBefore(fechaVenceMeses);
-
-    // RN-06: promedio de km/día desde la última actualización del ítem.
-    final int diasTranscurridos = v.fechaKm.difference(item.ultimaFecha).inDays;
-    final double promedioKmDia = diasTranscurridos > 0
-        ? kmConsumidos / diasTranscurridos
-        : 0;
-
-    DateTime fechaEstimadaPorKm = fechaVenceMeses;
-    if (promedioKmDia > 0 && kmRestantes > 0) {
-      fechaEstimadaPorKm = v.fechaKm.add(
-        Duration(days: (kmRestantes / promedioKmDia).round()),
-      );
-    }
-    // Vence lo que ocurra primero (RN-01).
-    final DateTime fechaEstimada = fechaEstimadaPorKm.isBefore(fechaVenceMeses)
-        ? fechaEstimadaPorKm
-        : fechaVenceMeses;
-
-    double progreso = kmRestantes / item.intervaloKm;
-    if (progreso < 0) progreso = 0;
-    if (progreso > 1) progreso = 1;
-
-    String estado;
-    if (vencidoPorKm || vencidoPorFecha) {
-      estado = 'vencido';
-    } else if (progreso <= 0.15 || fechaEstimada.difference(hoy).inDays <= 30) {
-      estado = 'proximo';
-    } else {
-      estado = 'ok';
-    }
-
-    return _EstadoItem(
-      kmRestantes: kmRestantes < 0 ? 0 : kmRestantes,
-      progreso: progreso,
-      estado: estado,
-      fechaEstimada: fechaEstimada,
-    );
-  }
-
-  Color _colorEstado(String estado) {
+  Color _colorEstado(EstadoItem estado) {
     switch (estado) {
-      case 'vencido':
-      case 'proximo':
+      case EstadoItem.vencido:
+      case EstadoItem.proximo:
         return rojoUrgente;
-      default:
+      case EstadoItem.alDia:
         return azulPrincipal;
     }
   }
 
-  String _textoPill(String estado) {
+  String _textoPill(EstadoItem estado) {
     switch (estado) {
-      case 'vencido':
+      case EstadoItem.vencido:
         return 'Vencido';
-      case 'proximo':
+      case EstadoItem.proximo:
         return 'Próximo';
-      default:
+      case EstadoItem.alDia:
         return 'Bien';
     }
   }
@@ -177,22 +146,23 @@ class _MantenimientosState extends State<Mantenimientos> {
     return '${f.day} ${meses[f.month - 1]} ${f.year}';
   }
 
-  /// RN-05: al marcar como hecho, el ítem reinicia su contador desde el
-  /// kilometraje actual del vehículo y la fecha de hoy.
-  void _marcarComoHecho(int index) {
-    setState(() {
-      final anterior = widget.vehiculo.items[index];
-      widget.vehiculo.items[index] = ItemMantenimiento(
-        nombre: anterior.nombre,
-        intervaloKm: anterior.intervaloKm,
-        intervaloMeses: anterior.intervaloMeses,
-        ultimoKm: widget.vehiculo.kmActual,
-        ultimaFecha: DateTime.now(),
-      );
-    });
+  /// RN-05: el ViewModel guarda el ítem reiniciado desde el kilometraje
+  /// actual del vehículo y la fecha de hoy. Aquí solo se avisa cómo salió.
+  Future<void> _marcarComoHecho(ItemMantenimiento item) async {
+    final guardo = await _vm.marcarHecho(item);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          guardo ? 'Mantenimiento registrado' : _vm.mensajeDeError!,
+        ),
+      ),
+    );
   }
 
-  Widget _tarjetaItem(ItemMantenimiento item, _EstadoItem est, int index) {
+  Widget _tarjetaItem(ItemMantenimiento item, ResultadoItem est) {
+    final habilitado = !_vm.sinConexion && !_vm.guardando;
+    final colorBoton = habilitado ? azulPrincipal : Colors.grey;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -209,7 +179,7 @@ class _MantenimientosState extends State<Mantenimientos> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: _colorEstado(est.estado).withOpacity(0.1),
+                  color: _colorEstado(est.estado).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -281,14 +251,22 @@ class _MantenimientosState extends State<Mantenimientos> {
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 side: BorderSide(color: Colors.grey[300]!),
               ),
-              onPressed: () => _marcarComoHecho(index),
-              icon: const Icon(Icons.add, color: azulPrincipal),
-              label: const Text(
+              onPressed: habilitado ? () => _marcarComoHecho(item) : null,
+              icon: Icon(Icons.add, color: colorBoton),
+              label: Text(
                 'Registrar nuevo',
-                style: TextStyle(color: azulPrincipal),
+                style: TextStyle(color: colorBoton),
               ),
             ),
           ),
+          if (_vm.sinConexion)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Registrar un mantenimiento necesita conexión.',
+                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              ),
+            ),
         ],
       ),
     );
