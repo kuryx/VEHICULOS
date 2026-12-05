@@ -7,6 +7,7 @@ import 'package:vehiculos/domain/usecases/observar_conexion.dart';
 import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart';
 import 'package:vehiculos/domain/usecases/registrar_mantenimiento.dart';
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
+import 'package:vehiculos/presentation/comun/colores_de_diseno.dart';
 import 'package:vehiculos/presentation/mantenimientos/mantenimientos_view_model.dart';
 
 /// Pantalla P-05 — Mantenimientos.
@@ -68,19 +69,20 @@ class _MantenimientosState extends State<Mantenimientos> {
       listenable: _vm,
       builder: (context, _) {
         final Vehiculo v = _vm.vehiculo;
+        final colores = ColoresDeDiseno.de(context);
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF4F6FA),
+          backgroundColor: colores.fondo,
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: colores.tarjeta,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.black87),
+              icon: Icon(Icons.arrow_back, color: colores.textoBarra),
               onPressed: () => Navigator.pop(context),
             ),
             title: Text(
               '${v.marca} ${v.modelo} · ${v.placa}',
-              style: const TextStyle(color: Colors.black87),
+              style: TextStyle(color: colores.textoBarra),
             ),
           ),
           body: Column(
@@ -162,13 +164,14 @@ class _MantenimientosState extends State<Mantenimientos> {
 
   Widget _tarjetaItem(ItemMantenimiento item, ResultadoItem est) {
     final habilitado = !_vm.sinConexion && !_vm.guardando;
-    final colorBoton = habilitado ? azulPrincipal : Colors.grey;
+    final colores = ColoresDeDiseno.de(context);
+    final colorBoton = habilitado ? colores.azul : Colors.grey;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colores.tarjeta,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: colores.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,14 +222,17 @@ class _MantenimientosState extends State<Mantenimientos> {
             '${(est.progreso * 100).round()}%',
             style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
           ),
-          Text('Vida útil restante', style: TextStyle(color: Colors.grey[600])),
+          Text(
+            'Vida útil restante',
+            style: TextStyle(color: colores.textoSecundario),
+          ),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
               value: est.progreso,
               minHeight: 8,
-              backgroundColor: Colors.grey[200],
+              backgroundColor: colores.pista,
               color: _colorEstado(est.estado),
             ),
           ),
@@ -241,7 +247,7 @@ class _MantenimientosState extends State<Mantenimientos> {
           const SizedBox(height: 4),
           Text(
             'Estimado: ${_formatearFecha(est.fechaEstimada)}',
-            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+            style: TextStyle(color: colores.textoSecundario, fontSize: 12),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -249,7 +255,7 @@ class _MantenimientosState extends State<Mantenimientos> {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                side: BorderSide(color: Colors.grey[300]!),
+                side: BorderSide(color: colores.borde),
               ),
               onPressed: habilitado ? () => _marcarComoHecho(item) : null,
               icon: Icon(Icons.add, color: colorBoton),
@@ -264,7 +270,7 @@ class _MantenimientosState extends State<Mantenimientos> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'Registrar un mantenimiento necesita conexión.',
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                style: TextStyle(color: colores.textoSecundario, fontSize: 12),
               ),
             ),
         ],
@@ -273,11 +279,12 @@ class _MantenimientosState extends State<Mantenimientos> {
   }
 
   Widget _tarjetaHistorial(List<Map<String, dynamic>> historial) {
+    final colores = ColoresDeDiseno.de(context);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colores.tarjeta,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: colores.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,7 +336,7 @@ class _MantenimientosState extends State<Mantenimientos> {
                                 Text(
                                   h['km'] ?? '',
                                   style: TextStyle(
-                                    color: Colors.grey[600],
+                                    color: colores.textoSecundario,
                                     fontFamily: 'monospace',
                                   ),
                                 ),
@@ -338,7 +345,7 @@ class _MantenimientosState extends State<Mantenimientos> {
                             const SizedBox(height: 4),
                             Text(
                               h['detalle'] ?? '',
-                              style: TextStyle(color: Colors.grey[700]),
+                              style: TextStyle(color: colores.textoDetalle),
                             ),
                             const SizedBox(height: 6),
                             Row(
@@ -347,7 +354,9 @@ class _MantenimientosState extends State<Mantenimientos> {
                                 const SizedBox(width: 4),
                                 Text(
                                   h['fecha'] ?? '',
-                                  style: TextStyle(color: Colors.grey[600]),
+                                  style: TextStyle(
+                                    color: colores.textoSecundario,
+                                  ),
                                 ),
                               ],
                             ),
