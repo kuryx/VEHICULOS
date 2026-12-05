@@ -46,6 +46,27 @@ class FirebaseCuentaRepository implements CuentaRepository {
   @override
   Future<void> salir() => _auth.signOut();
 
+  @override
+  Future<List<Usuario>> talleres() async {
+    try {
+      final consulta = await _db
+          .collection('usuarios')
+          .where('rol', isEqualTo: 'mecanico')
+          .get();
+      return [
+        for (final documento in consulta.docs)
+          Usuario(
+            id: documento.id,
+            nombre: documento.data()['nombre'] as String? ?? '',
+            correo: documento.data()['correo'] as String? ?? '',
+            rol: 'mecanico',
+          ),
+      ];
+    } on FirebaseException catch (e) {
+      throw Falla(e.code);
+    }
+  }
+
   // El rol se lee de usuarios/{uid}. Si no hay documento o no se puede leer,
   // se trata como conductor.
   Future<Usuario?> _aUsuario(User? user) async {

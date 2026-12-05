@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
+import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/calcular_alerta_mas_proxima.dart';
 import 'package:vehiculos/domain/usecases/observar_conexion.dart';
@@ -19,10 +20,12 @@ class MisVehiculos extends StatefulWidget {
     super.key,
     required this.usuario,
     required this.vehiculos,
+    required this.cuenta,
   });
 
   final Usuario usuario;
   final VehiculosRepository vehiculos;
+  final CuentaRepository cuenta;
 
   @override
   State<MisVehiculos> createState() => _MisVehiculosState();
@@ -135,7 +138,11 @@ class _MisVehiculosState extends State<MisVehiculos> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const RegistrarVehiculo(),
+                builder: (context) => RegistrarVehiculo(
+                  usuario: widget.usuario,
+                  cuenta: widget.cuenta,
+                  vehiculos: widget.vehiculos,
+                ),
               ),
             );
           },

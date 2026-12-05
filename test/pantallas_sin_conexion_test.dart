@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vehiculos/data/memoria/cuenta_en_memoria.dart';
 import 'package:vehiculos/data/memoria/datos_de_ejemplo.dart';
 import 'package:vehiculos/data/vehiculos_sincronizados.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
@@ -33,7 +34,11 @@ void main() {
     Future<void> abrir(WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: MisVehiculos(usuario: conductor, vehiculos: vehiculos),
+          home: MisVehiculos(
+            usuario: conductor,
+            vehiculos: vehiculos,
+            cuenta: CuentaEnMemoria(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
