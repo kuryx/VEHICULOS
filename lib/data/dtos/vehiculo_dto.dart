@@ -140,8 +140,7 @@ class VehiculoDto {
     return [for (final documento in documentos) _documentoAMapa(documento)];
   }
 
-  // Listas nuevas y modificables: Mantenimientos y Taller todavía escriben
-  // vehiculo.items[index] directamente.
+  // Listas nuevas: la entidad no comparte listas con el DTO.
   Vehiculo aEntidad() {
     return Vehiculo(
       id: id,
