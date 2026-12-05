@@ -30,8 +30,8 @@ class Vehiculo {
   final int kmActual;
   final DateTime fechaKm;
 
-  // Por ahora son listas modificables: Mantenimientos y Taller todavía
-  // escriben vehiculo.items[index] directamente.
+  // Nadie las modifica: para cambiar un ítem se arma una lista nueva con
+  // copiarCon y se guarda con el repositorio (RegistrarMantenimiento).
   final List<ItemMantenimiento> items;
   final List<Documento> documentos;
 

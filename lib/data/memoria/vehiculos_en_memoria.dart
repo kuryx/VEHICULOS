@@ -5,8 +5,8 @@ import 'package:vehiculos/domain/entities/vehiculo.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 
 class VehiculosEnMemoria implements VehiculosRepository {
-  // Las listas emitidas llevan estos mismos objetos, así que lo que hoy
-  // escriben Mantenimientos y Taller en vehiculo.items se ve en toda la app.
+  // Una copia de la lista de ejemplo: guardar reemplaza el vehículo aquí y
+  // vuelve a emitir, sin tocar vehiculosDeEjemplo.
   final _vehiculos = List.of(vehiculosDeEjemplo);
   final _cambios = StreamController<void>.broadcast();
 
