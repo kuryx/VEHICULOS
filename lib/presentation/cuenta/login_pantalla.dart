@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
+import 'package:vehiculos/domain/repositories/festivos_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/presentation/cuenta/cuenta_view_model.dart';
 import 'package:vehiculos/presentation/cuenta/registro_cuenta_pantalla.dart';
@@ -12,10 +13,12 @@ class PantallaLogin extends StatefulWidget {
     super.key,
     required this.cuenta,
     required this.vehiculos,
+    required this.festivos,
   });
 
   final CuentaRepository cuenta;
   final VehiculosRepository vehiculos;
+  final FestivosRepository festivos;
 
   @override
   State<PantallaLogin> createState() => _PantallaLoginState();
@@ -71,6 +74,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 usuario: usuario,
                 cuenta: widget.cuenta,
                 vehiculos: widget.vehiculos,
+                festivos: widget.festivos,
               )
             : Taller(mecanico: usuario, vehiculos: widget.vehiculos),
       ),

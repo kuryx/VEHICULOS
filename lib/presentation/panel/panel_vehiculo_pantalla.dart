@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/documento.dart';
 import 'package:vehiculos/domain/entities/vehiculo.dart';
+import 'package:vehiculos/domain/repositories/festivos_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/actualizar_kilometraje.dart';
 import 'package:vehiculos/domain/usecases/calcular_dias_para_vencer.dart';
@@ -11,6 +12,7 @@ import 'package:vehiculos/domain/usecases/observar_vehiculos_del_conductor.dart'
 import 'package:vehiculos/presentation/comun/aviso_sin_conexion.dart';
 import 'package:vehiculos/presentation/mantenimientos/mantenimientos_pantalla.dart';
 import 'package:vehiculos/presentation/panel/panel_vehiculo_view_model.dart';
+import 'package:vehiculos/presentation/pico_y_placa/tarjeta_pico_y_placa.dart';
 
 String formatearFecha(DateTime fecha) {
   final dia = fecha.day.toString().padLeft(2, '0');
@@ -23,10 +25,12 @@ class PanelVehiculo extends StatefulWidget {
     super.key,
     required this.vehiculo,
     required this.vehiculos,
+    required this.festivos,
   });
 
   final Vehiculo vehiculo;
   final VehiculosRepository vehiculos;
+  final FestivosRepository festivos;
 
   @override
   State<PanelVehiculo> createState() => _PanelVehiculoState();
@@ -128,8 +132,14 @@ class _PanelVehiculoState extends State<PanelVehiculo> {
               documento: documento,
               dias: _vm.diasPara(documento),
             ),
-          const SizedBox(height: 16),
-          const Text('Pico y placa hoy: consulta la rotación de Medellín'),
+          // Con key: la tarjeta conserva su consulta aunque arriba aparezca o
+          // desaparezca el aviso de sin conexión.
+          TarjetaPicoYPlaca(
+            key: ValueKey('pico-y-placa-${vehiculo.id}'),
+            festivos: widget.festivos,
+            placa: vehiculo.placa,
+            tipo: vehiculo.tipo,
+          ),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () {

@@ -9,6 +9,7 @@ import 'package:vehiculos/presentation/panel/panel_vehiculo_pantalla.dart';
 import 'package:vehiculos/presentation/vehiculos/mis_vehiculos_pantalla.dart';
 
 import 'fakes/copia_local_falsa.dart';
+import 'fakes/festivos_falsos.dart';
 import 'fakes/remoto_falso.dart';
 
 const conductor = Usuario(
@@ -38,6 +39,7 @@ void main() {
             usuario: conductor,
             vehiculos: vehiculos,
             cuenta: CuentaEnMemoria(),
+            festivos: FestivosFalsos(),
           ),
         ),
       );
@@ -97,6 +99,7 @@ void main() {
           home: PanelVehiculo(
             vehiculo: vehiculosDeEjemplo.first,
             vehiculos: vehiculos,
+            festivos: FestivosFalsos(),
           ),
         ),
       );
