@@ -7,6 +7,7 @@ import 'package:vehiculos/data/api/festivos_api.dart';
 import 'package:vehiculos/data/firestore/firebase_cuenta_repository.dart';
 import 'package:vehiculos/data/firestore/firestore_vehiculos_repository.dart';
 import 'package:vehiculos/data/local/preferencias_locales.dart';
+import 'package:vehiculos/data/local/sesion_segura.dart';
 import 'package:vehiculos/data/memoria/preferencias_en_memoria.dart';
 import 'package:vehiculos/data/notificaciones/notificaciones_locales.dart';
 import 'package:vehiculos/data/notificaciones/vehiculos_con_avisos.dart';
@@ -15,6 +16,7 @@ import 'package:vehiculos/data/vehiculos_sincronizados.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 import 'package:vehiculos/domain/repositories/festivos_repository.dart';
 import 'package:vehiculos/domain/repositories/preferencias_repository.dart';
+import 'package:vehiculos/domain/repositories/sesion_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
 import 'package:vehiculos/domain/usecases/avisar_vencimientos.dart';
 import 'package:vehiculos/firebase_options.dart';
@@ -58,6 +60,8 @@ Future<void> main() async {
       cuenta: FirebaseCuentaRepository(),
       vehiculos: vehiculos,
       festivos: festivos,
+      // La sesión (el uid) va en el almacenamiento seguro del dispositivo.
+      sesion: const SesionSegura(),
       tema: tema,
     ),
   );
@@ -93,12 +97,14 @@ class MainApp extends StatelessWidget {
     required this.cuenta,
     required this.vehiculos,
     required this.festivos,
+    required this.sesion,
     required this.tema,
   });
 
   final CuentaRepository cuenta;
   final VehiculosRepository vehiculos;
   final FestivosRepository festivos;
+  final SesionRepository sesion;
   final TemaViewModel tema;
 
   // Escucha el tema: al cambiarlo, toda la app se vuelve a pintar con él.
@@ -114,6 +120,7 @@ class MainApp extends StatelessWidget {
           cuenta: cuenta,
           vehiculos: vehiculos,
           festivos: festivos,
+          sesion: sesion,
           tema: tema,
         ),
       ),

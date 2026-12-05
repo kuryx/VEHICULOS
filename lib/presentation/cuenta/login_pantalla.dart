@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:vehiculos/domain/entities/usuario.dart';
+import 'package:vehiculos/domain/failures/falla.dart';
 import 'package:vehiculos/domain/repositories/cuenta_repository.dart';
 import 'package:vehiculos/domain/repositories/festivos_repository.dart';
+import 'package:vehiculos/domain/repositories/sesion_repository.dart';
 import 'package:vehiculos/domain/repositories/vehiculos_repository.dart';
+import 'package:vehiculos/domain/usecases/recuperar_sesion.dart';
 import 'package:vehiculos/presentation/ajustes/tema_view_model.dart';
+import 'package:vehiculos/presentation/comun/vista_cargando.dart';
 import 'package:vehiculos/presentation/cuenta/cuenta_view_model.dart';
 import 'package:vehiculos/presentation/cuenta/registro_cuenta_pantalla.dart';
 import 'package:vehiculos/presentation/taller/taller_pantalla.dart';
@@ -15,12 +19,14 @@ class PantallaLogin extends StatefulWidget {
     required this.cuenta,
     required this.vehiculos,
     required this.festivos,
+    required this.sesion,
     required this.tema,
   });
 
   final CuentaRepository cuenta;
   final VehiculosRepository vehiculos;
   final FestivosRepository festivos;
+  final SesionRepository sesion;
   final TemaViewModel tema;
 
   @override
@@ -32,6 +38,28 @@ class _PantallaLoginState extends State<PantallaLogin> {
   final _clave = TextEditingController();
   bool _ocultar = true;
   late final _viewModel = CuentaViewModel(widget.cuenta);
+
+  // Al abrir la app primero se revisa si hay una sesión guardada; mientras
+  // tanto se muestra VistaCargando en vez del formulario.
+  bool _decidiendo = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _entrarConSesionGuardada();
+  }
+
+  // Si la sesión guardada sigue activa en Firebase, entra directo a la
+  // pantalla del rol; si no, muestra el formulario.
+  Future<void> _entrarConSesionGuardada() async {
+    final usuario = await RecuperarSesion(widget.cuenta, widget.sesion)();
+    if (!mounted) return;
+    if (usuario == null) {
+      setState(() => _decidiendo = false);
+    } else {
+      await _entrar(usuario);
+    }
+  }
 
   Future<void> _iniciarSesion() async {
     if (_correo.text.trim().isEmpty || _clave.text.isEmpty) {
@@ -63,11 +91,13 @@ class _PantallaLoginState extends State<PantallaLogin> {
     if (creada == true && mounted) await _entrar();
   }
 
-  // Lleva a la pantalla que corresponde según el rol. Al volver de ella,
-  // cierra la sesión.
-  Future<void> _entrar() async {
-    final Usuario? usuario = await widget.cuenta.sesion().first;
+  // Lleva a la pantalla que corresponde según el rol y guarda la sesión. Al
+  // volver de ella, cierra la sesión y la borra.
+  Future<void> _entrar([Usuario? guardado]) async {
+    final Usuario? usuario = guardado ?? await widget.cuenta.sesion().first;
     if (usuario == null || !mounted) return;
+    await _sinFalla(() => widget.sesion.guardar(usuario.id));
+    if (!mounted) return;
 
     await Navigator.push(
       context,
@@ -87,9 +117,21 @@ class _PantallaLoginState extends State<PantallaLogin> {
               ),
       ),
     );
+    if (mounted) setState(() => _decidiendo = false);
 
+    await _sinFalla(widget.sesion.borrar);
     await widget.cuenta.salir();
     if (mounted) _clave.clear();
+  }
+
+  // Si el almacenamiento seguro falla, se entra o se sale igual: solo que la
+  // próxima vez se pedirá iniciar sesión.
+  Future<void> _sinFalla(Future<void> Function() accion) async {
+    try {
+      await accion();
+    } on Falla {
+      return;
+    }
   }
 
   @override
@@ -119,6 +161,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   @override
   Widget build(BuildContext context) {
+    if (_decidiendo) return const Scaffold(body: VistaCargando());
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
